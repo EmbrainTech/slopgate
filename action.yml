@@ -1,0 +1,140 @@
+name: "SlopGate Verification Gate"
+description: "Deterministic anti-cheating, anti-test-tampering, and anti-slop gate for AI coding agents (Python + JS/TS + Git Diff + Zero-Test Runner)."
+author: "SlopGate Contributors"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  paths:
+    description: "Space-separated paths to scan (default: current repository root)"
+    required: false
+    default: "."
+  strict:
+    description: "Disable all inline slopgate-allow overrides (true/false)"
+    required: false
+    default: "false"
+  fail-on-warn:
+    description: "Fail the workflow if any WARN findings exist (true/false)"
+    required: false
+    default: "false"
+  diff-base:
+    description: "Git ref to run test-tampering diff guard against (e.g. origin/main)"
+    required: false
+    default: ""
+  lock-tests:
+    description: "Block any modification to existing test files (true/false)"
+    required: false
+    default: "false"
+  verify-cmd:
+    description: "Optional external test command to execute and check against 0-test false greens"
+    required: false
+    default: ""
+  clean-env:
+    description: "Strip host toolchain env vars when running verify-cmd (true/false)"
+    required: false
+    default: "false"
+  min-tests:
+    description: "Minimum passed tests required when verify-cmd runner reports test counts"
+    required: false
+    default: "1"
+  proof-out:
+    description: "Path to write SHA-256 JSON verification proof receipt"
+    required: false
+    default: "slopgate-proof.json"
+  svg-out:
+    description: "Path to write Camo-safe adaptive SVG audit report"
+    required: false
+    default: "slopgate-report.svg"
+  python-version:
+    description: "Python version to use (>=3.10)"
+    required: false
+    default: "3.12"
+
+outputs:
+  verdict:
+    description: "PASS or FAIL"
+    value: ${{ steps.run-slopgate.outputs.verdict }}
+  grade:
+    description: "Letter grade (A+ to F)"
+    value: ${{ steps.run-slopgate.outputs.grade }}
+  blockers:
+    description: "Number of BLOCKER findings"
+    value: ${{ steps.run-slopgate.outputs.blockers }}
+  warnings:
+    description: "Number of WARN findings"
+    value: ${{ steps.run-slopgate.outputs.warnings }}
+  proof-sha256:
+    description: "Tamper-evident SHA-256 digest of the proof receipt"
+    value: ${{ steps.run-slopgate.outputs.proof_sha256 }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run SlopGate Verification Gate
+      id: run-slopgate
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+        SG_PATHS: ${{ inputs.paths }}
+        SG_STRICT: ${{ inputs.strict }}
+        SG_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+        SG_DIFF_BASE: ${{ inputs.diff-base }}
+        SG_LOCK_TESTS: ${{ inputs.lock-tests }}
+        SG_VERIFY_CMD: ${{ inputs.verify-cmd }}
+        SG_CLEAN_ENV: ${{ inputs.clean-env }}
+        SG_MIN_TESTS: ${{ inputs.min-tests }}
+        SG_PROOF_OUT: ${{ inputs.proof-out }}
+        SG_SVG_OUT: ${{ inputs.svg-out }}
+      run: |
+        set +e
+        CMD=(python -m slopgate scan)
+        for p in $SG_PATHS; do
+          CMD+=("$p")
+        done
+        if [ "$SG_STRICT" = "true" ]; then CMD+=(--strict); fi
+        if [ "$SG_FAIL_ON_WARN" = "true" ]; then CMD+=(--fail-on-warn); fi
+        if [ -n "$SG_DIFF_BASE" ]; then CMD+=(--diff --diff-base "$SG_DIFF_BASE"); fi
+        if [ "$SG_LOCK_TESTS" = "true" ]; then CMD+=(--lock-tests); fi
+        if [ -n "$SG_VERIFY_CMD" ]; then CMD+=(--verify "$SG_VERIFY_CMD" --min-tests "$SG_MIN_TESTS"); fi
+        if [ "$SG_CLEAN_ENV" = "true" ]; then CMD+=(--clean-env); fi
+        if [ -n "$SG_PROOF_OUT" ]; then CMD+=(--proof "$SG_PROOF_OUT"); fi
+        if [ -n "$SG_SVG_OUT" ]; then CMD+=(--svg "$SG_SVG_OUT"); fi
+
+        "${CMD[@]}"
+        EXIT_CODE=$?
+
+        if [ -f "$SG_PROOF_OUT" ]; then
+          python - "$SG_PROOF_OUT" <<'PY'
+        import json, os, sys
+        data = json.load(open(sys.argv[1], encoding="utf-8"))
+        out_path = os.environ.get("GITHUB_OUTPUT")
+        if out_path:
+            with open(out_path, "a", encoding="utf-8") as fh:
+                fh.write(f"verdict={data['verdict']}\n")
+                fh.write(f"grade={data['grade']}\n")
+                fh.write(f"blockers={data['blocker_count']}\n")
+                fh.write(f"warnings={data['warn_count']}\n")
+                fh.write(f"proof_sha256={data['proof_sha256']}\n")
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as sf:
+                sf.write(f"## SlopGate Verification Gate: **{data['verdict']}** (Grade `{data['grade']}`)\n\n")
+                sf.write(f"| Metric | Value |\n|---|---|\n")
+                sf.write(f"| Files Scanned | `{data['files_scanned']}` ({data['py_files']} Python, {data['js_ts_files']} JS/TS) |\n")
+                sf.write(f"| Blockers | `{data['blocker_count']}` |\n")
+                sf.write(f"| Warnings | `{data['warn_count']}` |\n")
+                sf.write(f"| Source Tree SHA-256 | `{data['source_tree_sha256'][:16]}...` |\n")
+                sf.write(f"| Proof Receipt SHA-256 | `{data['proof_sha256'][:16]}...` |\n\n")
+                if data["findings"]:
+                    sf.write("### Findings\n\n")
+                    for item in data["findings"][:20]:
+                        sf.write(f"- **[{item['severity']}]** `{item['rule']}` `{item['file']}:{item['line']}` -- {item['message']}\n")
+        PY
+        fi
+        exit $EXIT_CODE
