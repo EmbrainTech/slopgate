@@ -1,6 +1,6 @@
 name: "SlopGate Verification Gate"
 description: "Deterministic anti-cheating, anti-test-tampering, and anti-slop gate for AI coding agents (Python + JS/TS + Git Diff + Zero-Test Runner)."
-author: "SlopGate Contributors"
+author: "EmbrainTech"
 branding:
   icon: "shield"
   color: "green"
