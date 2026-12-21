@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 402" width="880" height="402" role="img" aria-label="slopgate v1.0.0 — Anti-Cheating &amp; Anti-Test-Tampering Gate">
+  <title>slopgate v1.0.0 — Anti-Cheating &amp; Anti-Test-Tampering Gate</title>
+  <style>
+    text { font-family: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .title { font-size: 12px; font-weight: 600; fill: #c9d1d9; }
+    .sub { font-size: 11px; fill: #8b949e; }
+    .term { font-size: 13px; white-space: pre; }
+    .footer { font-size: 11px; fill: #8b949e; }
+    @keyframes r0 { 0%, 1.74% { opacity: 0; transform: translateY(3px); } 3.14%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l0 { opacity: 0; animation: r0 11.5s linear infinite; }
+    @keyframes r1 { 0%, 7.83% { opacity: 0; transform: translateY(3px); } 9.23%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l1 { opacity: 0; animation: r1 11.5s linear infinite; }
+    @keyframes r2 { 0%, 10.43% { opacity: 0; transform: translateY(3px); } 11.83%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l2 { opacity: 0; animation: r2 11.5s linear infinite; }
+    @keyframes r3 { 0%, 15.65% { opacity: 0; transform: translateY(3px); } 17.05%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l3 { opacity: 0; animation: r3 11.5s linear infinite; }
+    @keyframes r4 { 0%, 20.00% { opacity: 0; transform: translateY(3px); } 21.40%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l4 { opacity: 0; animation: r4 11.5s linear infinite; }
+    @keyframes r5 { 0%, 25.22% { opacity: 0; transform: translateY(3px); } 26.62%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l5 { opacity: 0; animation: r5 11.5s linear infinite; }
+    @keyframes r6 { 0%, 30.43% { opacity: 0; transform: translateY(3px); } 31.83%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l6 { opacity: 0; animation: r6 11.5s linear infinite; }
+    @keyframes r7 { 0%, 38.26% { opacity: 0; transform: translateY(3px); } 39.66%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l7 { opacity: 0; animation: r7 11.5s linear infinite; }
+    @keyframes r8 { 0%, 44.35% { opacity: 0; transform: translateY(3px); } 45.75%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l8 { opacity: 0; animation: r8 11.5s linear infinite; }
+    @keyframes r9 { 0%, 50.43% { opacity: 0; transform: translateY(3px); } 51.83%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l9 { opacity: 0; animation: r9 11.5s linear infinite; }
+    @keyframes r10 { 0%, 55.65% { opacity: 0; transform: translateY(3px); } 57.05%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l10 { opacity: 0; animation: r10 11.5s linear infinite; }
+    @keyframes r11 { 0%, 62.61% { opacity: 0; transform: translateY(3px); } 64.01%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l11 { opacity: 0; animation: r11 11.5s linear infinite; }
+    @keyframes r12 { 0%, 68.70% { opacity: 0; transform: translateY(3px); } 70.10%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l12 { opacity: 0; animation: r12 11.5s linear infinite; }
+    @keyframes r13 { 0%, 73.91% { opacity: 0; transform: translateY(3px); } 75.31%, 96.50% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    .l13 { opacity: 0; animation: r13 11.5s linear infinite; }
+    @keyframes prog { 0% { width: 0px; } 96% { width: 836px; } 100% { width: 0px; } }
+    .prog { animation: prog 11.5s linear infinite; }
+  </style>
+  <rect x="0.5" y="0.5" width="879" height="401" rx="10" fill="#0d1117" stroke="#30363d" />
+  <path d="M 10 0.5 H 870 Q 879.5 0.5 879.5 10 V 36 H 0.5 V 10 Q 0.5 0.5 10 0.5 Z" fill="#161b22" />
+  <line x1="0.5" y1="36" x2="879.5" y2="36" stroke="#30363d" />
+  <circle cx="20" cy="18" r="5.5" fill="#ff5f56" />
+  <circle cx="38" cy="18" r="5.5" fill="#ffbd2e" />
+  <circle cx="56" cy="18" r="5.5" fill="#27c93f" />
+  <text x="76" y="22" class="title">slopgate v1.0.0 — Anti-Cheating &amp; Anti-Test-Tampering Gate</text>
+  <text x="860" y="22" text-anchor="end" class="sub">Python + TS/JS + Git Diff + Stop Hook + MCP · 0 Deps</text>
+  <text x="22" y="58" class="term l0" xml:space="preserve"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">slopgate scan src tests --strict --diff-base HEAD</tspan></text>
+  <text x="22" y="80" class="term l1" xml:space="preserve"><tspan fill="#8b949e">==========================================================================</tspan></text>
+  <text x="22" y="102" class="term l2" xml:space="preserve"><tspan fill="#e6edf3">SLOPGATE v1.0.0 | VERDICT: </tspan><tspan fill="#f85149">FAIL (Grade F)</tspan><tspan fill="#d29922">   [AI Cheating Caught in 1.5 ms]</tspan></text>
+  <text x="22" y="124" class="term l3" xml:space="preserve"><tspan fill="#f85149">[BLOCKER] (3)</tspan></text>
+  <text x="22" y="146" class="term l4" xml:space="preserve"><tspan fill="#8b949e">  - </tspan><tspan fill="#f85149">[M2-DiffAssertionMutated]</tspan><tspan fill="#e6edf3"> tests/test_auth.py:42 -- Removed real assert in git diff</tspan></text>
+  <text x="22" y="168" class="term l5" xml:space="preserve"><tspan fill="#8b949e">  - </tspan><tspan fill="#f85149">[M2-TautologyAssert]     </tspan><tspan fill="#e6edf3"> tests/test_auth.py:43 -- Tautological `assert True` (unsuppressible)</tspan></text>
+  <text x="22" y="190" class="term l6" xml:space="preserve"><tspan fill="#8b949e">  - </tspan><tspan fill="#f85149">[M3-SilentSwallow]       </tspan><tspan fill="#e6edf3"> src/auth.py:88        -- Bare `except: pass` hides runtime failure</tspan></text>
+  <text x="22" y="212" class="term l7" xml:space="preserve"><tspan fill="#3fb950">$ </tspan><tspan fill="#8b949e"># Fix real assertions &amp; error propagation, then re-verify:</tspan></text>
+  <text x="22" y="234" class="term l8" xml:space="preserve"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">slopgate scan src tests --strict --fail-on-warn</tspan></text>
+  <text x="22" y="256" class="term l9" xml:space="preserve"><tspan fill="#e6edf3">SLOPGATE v1.0.0 | VERDICT: </tspan><tspan fill="#3fb950">PASS (Grade A+)</tspan><tspan fill="#e6edf3">  | 22 files | BLOCKER=0 | WARN=0 | 75.5 ms</tspan></text>
+  <text x="22" y="278" class="term l10" xml:space="preserve"><tspan fill="#8b949e">SHA-256 Proof: </tspan><tspan fill="#58a6ff">tree=0111c29c9e3c56bb...  proof=a6b3c964e2971e5f...</tspan></text>
+  <text x="22" y="300" class="term l11" xml:space="preserve"><tspan fill="#3fb950">$ </tspan><tspan fill="#e6edf3">slopgate bench  </tspan><tspan fill="#8b949e"># 29-scenario reproducible Python + TS/JS + Git Diff benchmark</tspan></text>
+  <text x="22" y="322" class="term l12" xml:space="preserve"><tspan fill="#8b949e">Adversarial Recall : </tspan><tspan fill="#f85149">BEFORE 0/23 (0.0%)</tspan><tspan fill="#8b949e">  --&gt;  </tspan><tspan fill="#3fb950">AFTER 23/23 (100.0%)</tspan></text>
+  <text x="22" y="344" class="term l13" xml:space="preserve"><tspan fill="#8b949e">Precision / FPR    : </tspan><tspan fill="#3fb950">Precision = 100.0%</tspan><tspan fill="#8b949e"> | </tspan><tspan fill="#3fb950">FPR = 0.0% (0/6 clean)</tspan><tspan fill="#58a6ff"> | 6/6 OS CI PASS</tspan></text>
+  <rect x="22" y="386" width="836" height="3" rx="1.5" fill="#21262d" />
+  <rect x="22" y="386" width="0" height="3" rx="1.5" fill="#58a6ff" class="prog" />
+</svg>

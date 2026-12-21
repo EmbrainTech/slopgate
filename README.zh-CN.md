@@ -8,6 +8,10 @@
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 <p align="center">
+  <img src="assets/demo-terminal.svg" alt="SlopGate 实时抓包 AI 删断言与静默吞错终端动效演示" width="840">
+</p>
+
+<p align="center">
   <img src="assets/benchmark.svg" alt="SlopGate 对抗基准测试：100% 检出率，0% 误报率" width="760">
 </p>
 

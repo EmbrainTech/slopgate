@@ -8,6 +8,10 @@
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 <p align="center">
+  <img src="assets/demo-terminal.svg" alt="SlopGate animated terminal demo: catching AI test tampering and silent swallows in milliseconds" width="840">
+</p>
+
+<p align="center">
   <img src="assets/benchmark.svg" alt="SlopGate Adversarial Benchmark: 100% Recall, 0% False Positives" width="760">
 </p>
 
