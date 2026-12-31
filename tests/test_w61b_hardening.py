@@ -368,6 +368,11 @@ class TestW61BRunnerDiffHookMcpScanner(unittest.TestCase):
 class TestRT61BRemediations(unittest.TestCase):
     def test_rt61b_py_annotations_pep695_assert_is_not_and_str_xfail(self) -> None:
         win_secret = "C:" + "\\\\Users\\\\alice\\\\secret.txt"
+        pep695_block = (
+            f'def f_pep695[T: "{win_secret}"](x: T) -> T:\n    return x\n\n'
+            if sys.version_info >= (3, 12)
+            else ""
+        )
         src = (
             "import sys\n"
             "import unittest\n"
@@ -377,8 +382,7 @@ class TestRT61BRemediations(unittest.TestCase):
             "    return None\n\n"
             f'def f_lit(x: Literal["{win_secret}"]) -> str:\n'
             "    return str(x)\n\n"
-            f'def f_pep695[T: "{win_secret}"](x: T) -> T:\n'
-            "    return x\n\n"
+            f"{pep695_block}"
             'def f_ann_multiline(x: """\n# TODO: fake inside annotation\n""") -> int:\n'
             "    return 1\n\n"
             "@pytest.mark.xfail(\"sys.platform == 'darwin'\", reason='mac only')\n"
@@ -391,7 +395,7 @@ class TestRT61BRemediations(unittest.TestCase):
         findings, _ = audit_python_source("tests/test_rt61b_py.py", src)
         rules = [f.rule for f in findings]
         self.assertIn("M1-RewardHack-EarlyExit0", rules)
-        self.assertEqual(rules.count("M5-HardcodedHostPath"), 2)
+        self.assertEqual(rules.count("M5-HardcodedHostPath"), 2 if sys.version_info >= (3, 12) else 1)
         self.assertNotIn("M4-TodoPlaceholder", rules)
         self.assertNotIn("M4-TodoRot", rules)
         self.assertNotIn("M2-TestSkip", rules)

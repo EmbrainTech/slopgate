@@ -279,7 +279,7 @@ class TestPythonAuditor(unittest.TestCase):
             "def f_exit(x):\n"
             "    return f'{x:{sys.exit(0)}}'\n"
             "def f_path(x):\n"
-            f"    return f'{{x:{{{host_path!r}}}}}'\n"
+            f'    return f"{{x:{{{host_path!r}}}}}"\n'
             "def test_fmt_taut(self):\n"
             "    _ = f'{1:{self.assertEqual(1, 1)}}'\n"
             "def test_fmt_helper():\n"
