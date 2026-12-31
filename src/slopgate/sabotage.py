@@ -1522,6 +1522,7 @@ def _build_shadow_env(
     env = _build_clean_env(tmp_clean_dir) if (clean_env and tmp_clean_dir is not None) else os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["SLOPGATE_SABOTAGE"] = "1"
+    env.setdefault("PYTHONIOENCODING", "utf-8")
     py_entries: list[str] = []
 
     def _add_py_entry(p_str: str) -> None:

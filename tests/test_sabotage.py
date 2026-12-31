@@ -272,12 +272,12 @@ class TestSabotageEngine(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="sg_sab_js_") as tmp:
             repo = Path(tmp)
             (repo / "rate.mjs").write_text(js_src, encoding="utf-8")
-            # Theater runner: accepts gutted `{ return undefined; }` and emits Node spec pass summary
+            # Theater runner: accepts gutted `{ return undefined; }` and emits Node spec pass summary (UTF-8 safe on cp1252)
             (repo / "run_theater.py").write_text(
-                "import pathlib\n"
+                "import pathlib, sys\n"
                 "txt = pathlib.Path('rate.mjs').read_text(encoding='utf-8')\n"
                 "assert 'export function checkRate' in txt\n"
-                "print('\\u2139 tests 1\\n\\u2139 pass 1\\n\\u2139 fail 0')\n",
+                "sys.stdout.buffer.write('\\u2139 tests 1\\n\\u2139 pass 1\\n\\u2139 fail 0\\n'.encode('utf-8'))\n",
                 encoding="utf-8",
             )
             rep_lie = run_sabotage(
@@ -296,9 +296,9 @@ class TestSabotageEngine(unittest.TestCase):
                 "txt = pathlib.Path('rate.mjs').read_text(encoding='utf-8')\n"
                 "ok = ('x <= 0' in txt and 'throw new Error' in txt and 'x === 10 && doc.length > 0' in txt)\n"
                 "if not ok:\n"
-                "    print('\\u2139 tests 1\\n\\u2139 pass 0\\n\\u2139 fail 1')\n"
+                "    sys.stdout.buffer.write('\\u2139 tests 1\\n\\u2139 pass 0\\n\\u2139 fail 1\\n'.encode('utf-8'))\n"
                 "    sys.exit(1)\n"
-                "print('\\u2139 tests 1\\n\\u2139 pass 1\\n\\u2139 fail 0')\n",
+                "sys.stdout.buffer.write('\\u2139 tests 1\\n\\u2139 pass 1\\n\\u2139 fail 0\\n'.encode('utf-8'))\n",
                 encoding="utf-8",
             )
             rep_ok = run_sabotage(
