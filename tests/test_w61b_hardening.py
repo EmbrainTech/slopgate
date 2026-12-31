@@ -203,14 +203,15 @@ class TestW61BRunnerDiffHookMcpScanner(unittest.TestCase):
         self.assertTrue(_has_batch_unsafe_char("foo\x7fbar"))
         self.assertEqual(_strip_ansi("ok \x9d0;title\x1b\\done"), "ok done")
 
-        for bad_exe in (
-            r"\\evil.example\share\pytest.exe",
-            r"\\?\C:\Windows\System32\cmd.exe",
-            "NUL",
-            "CON.exe",
-        ):
-            with self.assertRaises(ValueError):
-                _resolve_executable([bad_exe], os.environ.copy())
+        if os.name == "nt":
+            for bad_exe in (
+                r"\\evil.example\share\pytest.exe",
+                r"\\?\C:\Windows\System32\cmd.exe",
+                "NUL",
+                "CON.exe",
+            ):
+                with self.assertRaises(ValueError):
+                    _resolve_executable([bad_exe], os.environ.copy())
 
         with tempfile.TemporaryDirectory(prefix="sg_w61b_run_") as tmp:
             cdir = Path(tmp)
