@@ -33,5 +33,9 @@ jobs:
       - name: Self-audit SlopGate under --strict
         run: slopgate scan src tests --strict --fail-on-warn
 
-      - name: Run 29-case reproducible adversarial benchmark
+      - name: Run adversarial static benchmark
         run: slopgate bench
+
+      - name: Smoke-test live sabotage engine in shadow sandbox
+        run: |
+          python -c "import pathlib, sys, tempfile; from slopgate.sabotage import run_sabotage; exec('with tempfile.TemporaryDirectory() as td:\n d=pathlib.Path(td)\n (d/\"m.py\").write_text(\"def add1(x): return x + 1\\n\")\n (d/\"test_m.py\").write_text(\"import unittest\\nfrom m import add1\\nclass T(unittest.TestCase):\\n def test_a(self): self.assertEqual(add1(2), 3)\\n\")\n r=run_sabotage([d/\"m.py\"], [sys.executable, \"-m\", \"unittest\", \"discover\", \"-s\", \".\", \"-p\", \"test_*.py\"], cwd=d, fail_on_survivor=True)\n print(\"CI SABOTAGE:\", r.verdict, r.kill_rate)\n assert r.verdict == \"PASS\"')"

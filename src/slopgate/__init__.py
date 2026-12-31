@@ -1,7 +1,7 @@
-"""SlopGate: Deterministic anti-cheating, anti-test-tampering, and anti-slop gate for AI coding agents."""
+"""SlopGate: Adversarial diff-scoped sabotage & anti-cheating gate for AI coding agents."""
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 
 from slopgate.models import (
     AllowOverride,
@@ -10,18 +10,24 @@ from slopgate.models import (
     BenchmarkReport,
     DimensionStatus,
     Finding,
+    MutantResult,
+    MutantSpec,
     ProofSummary,
+    SabotageReport,
     VerifyResult,
 )
 
 __all__ = [
-    "__version__",
     "AllowOverride",
     "AuditReport",
     "BenchmarkCaseResult",
     "BenchmarkReport",
     "DimensionStatus",
     "Finding",
+    "MutantResult",
+    "MutantSpec",
     "ProofSummary",
+    "SabotageReport",
     "VerifyResult",
+    "__version__",
 ]

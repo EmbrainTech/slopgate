@@ -2,26 +2,27 @@
 from __future__ import annotations
 
 import os
+import stat
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
 
 from slopgate import __version__
 from slopgate.diff_guard import check_git_diff_guard
-from slopgate.js_ts_auditor import JS_TS_EXTENSIONS, audit_js_ts_file
+from slopgate.js_ts_auditor import JS_TS_EXTENSIONS, audit_js_ts_source
 from slopgate.models import (
+    SCHEMA_VERSION,
     AllowOverride,
     AuditReport,
     Finding,
     ProofSummary,
-    SCHEMA_VERSION,
     VerifyResult,
     build_dimensions,
     compute_grade,
     compute_proof_sha256,
     compute_tree_sha256,
 )
-from slopgate.py_auditor import audit_python_file
+from slopgate.py_auditor import audit_python_source
 
 SKIP_DIR_NAMES = frozenset({
     ".git",
@@ -56,30 +57,81 @@ def _resolve_common_root(targets: Sequence[Path]) -> Path:
         return Path.cwd().resolve()
 
 
-def collect_files(targets: Sequence[Path]) -> Tuple[Path, List[Path]]:
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
+
+
+def _safe_entry_mode(entry: os.DirEntry[str]) -> int | None:
+    """Return `st_mode` for non-symlink/non-junction entries via a single stat call, else None."""
+    try:
+        if entry.is_symlink():
+            return None
+        is_junction = getattr(entry, "is_junction", None)
+        if is_junction is not None and is_junction():
+            return None
+        st = entry.stat(follow_symlinks=False)
+        if getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT:
+            return None
+        mode = st.st_mode
+        if stat.S_ISLNK(mode):
+            return None
+        return mode
+    except OSError:
+        return None
+
+
+def _walk_scandir(root_dir: Path, collected: list[Path], seen: set[str]) -> None:
+    """Iterative `os.scandir` tree walk skipping `SKIP_DIR_NAMES`, symlinks, and NTFS junctions."""
+    stack: list[str] = [str(root_dir)]
+    normcase = os.path.normcase
+    while stack:
+        cur_dir = stack.pop()
+        subdirs: list[str] = []
+        file_paths: list[str] = []
+        try:
+            with os.scandir(cur_dir) as it:
+                for entry in it:
+                    name = entry.name
+                    mode = _safe_entry_mode(entry)
+                    if mode is None:
+                        continue
+                    if stat.S_ISDIR(mode):
+                        if name not in SKIP_DIR_NAMES:
+                            subdirs.append(entry.path)
+                    elif stat.S_ISREG(mode):
+                        file_paths.append(entry.path)
+        except OSError:
+            continue
+        subdirs.sort(reverse=True)
+        stack.extend(subdirs)
+        file_paths.sort()
+        for fpath in file_paths:
+            key = normcase(fpath)
+            if key not in seen:
+                seen.add(key)
+                collected.append(Path(fpath))
+
+
+def collect_files(targets: Sequence[Path]) -> tuple[Path, list[Path]]:
     """Collect deduplicated, sorted files from one or more target paths."""
     root = _resolve_common_root(targets)
-    collected: List[Path] = []
+    collected: list[Path] = []
     seen: set[str] = set()
 
     for target in targets:
         resolved = target.resolve()
-        if resolved.is_file():
+        try:
+            st = os.stat(resolved)
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
             key = os.path.normcase(str(resolved))
             if key not in seen:
                 seen.add(key)
                 collected.append(resolved)
             continue
-        if not resolved.exists():
+        if not stat.S_ISDIR(st.st_mode):
             continue
-        for dirpath, dirnames, filenames in os.walk(resolved):
-            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIR_NAMES)
-            for fn in sorted(filenames):
-                fp = Path(dirpath) / fn
-                key = os.path.normcase(str(fp))
-                if key not in seen:
-                    seen.add(key)
-                    collected.append(fp)
+        _walk_scandir(resolved, collected, seen)
 
     collected.sort(key=lambda p: p.as_posix())
     return root, collected
@@ -98,15 +150,16 @@ def scan_paths(
     strict: bool = False,
     fail_on_warn: bool = False,
     check_diff: bool = False,
-    diff_base: Optional[str] = None,
+    diff_base: str | None = None,
     lock_tests: bool = False,
-    verify_cmd: Optional[str] = None,
-    verify_cwd: Optional[Path] = None,
+    verify_cmd: str | None = None,
+    verify_cwd: Path | None = None,
     clean_env: bool = False,
     min_tests: int = 1,
     timeout_secs: int = 120,
-    proof_out: Optional[Path] = None,
-    svg_out: Optional[Path] = None,
+    allow_unparsed_runner: bool = False,
+    proof_out: Path | None = None,
+    svg_out: Path | None = None,
 ) -> AuditReport:
     """Run full SlopGate static + diff + runtime verification across target paths."""
     from slopgate.runner import run_verify_command
@@ -116,22 +169,36 @@ def scan_paths(
     target_list = list(targets) if targets else [Path.cwd()]
     root, files = collect_files(target_list)
 
-    all_findings: List[Finding] = []
-    all_allows: List[AllowOverride] = []
+    all_findings: list[Finding] = []
+    all_allows: list[AllowOverride] = []
     py_count = 0
     js_ts_count = 0
+    raw_bytes_cache: dict[Path, bytes] = {}
 
     for fp in files:
         ext = fp.suffix.lower()
-        rel = _rel_posix(fp, root)
         if ext == ".py":
+            try:
+                raw = fp.read_bytes()
+            except OSError:
+                continue
             py_count += 1
-            fs, als = audit_python_file(rel, fp, strict=strict)
+            rel = _rel_posix(fp, root)
+            raw_bytes_cache[fp] = raw
+            text = raw.removeprefix(b"\xef\xbb\xbf").decode("utf-8", errors="replace")
+            fs, als = audit_python_source(rel, text, strict=strict)
             all_findings.extend(fs)
             all_allows.extend(als)
         elif ext in JS_TS_EXTENSIONS:
+            try:
+                raw = fp.read_bytes()
+            except OSError:
+                continue
             js_ts_count += 1
-            fs, als = audit_js_ts_file(rel, fp, strict=strict)
+            rel = _rel_posix(fp, root)
+            raw_bytes_cache[fp] = raw
+            text = raw.removeprefix(b"\xef\xbb\xbf").decode("utf-8", errors="replace")
+            fs, als = audit_js_ts_source(rel, text, strict=strict)
             all_findings.extend(fs)
             all_allows.extend(als)
 
@@ -140,7 +207,7 @@ def scan_paths(
             check_git_diff_guard(root, diff_base=diff_base, lock_tests=lock_tests)
         )
 
-    verify_res: Optional[VerifyResult] = None
+    verify_res: VerifyResult | None = None
     if verify_cmd:
         v_cwd = verify_cwd.resolve() if verify_cwd else root
         verify_res, v_findings = run_verify_command(
@@ -149,6 +216,7 @@ def scan_paths(
             clean_env=clean_env,
             min_tests=min_tests,
             timeout_secs=timeout_secs,
+            allow_unparsed_runner=allow_unparsed_runner,
         )
         all_findings.extend(v_findings)
 
@@ -159,7 +227,7 @@ def scan_paths(
     grade = "F" if failed else compute_grade(len(blockers), len(warns), len(all_allows))
 
     dimensions = build_dimensions(all_findings, verify_executed=verify_res is not None)
-    tree_sha = compute_tree_sha256(root, files)
+    tree_sha = compute_tree_sha256(root, files, raw_bytes_cache=raw_bytes_cache)
     finding_dicts = [f.to_dict() for f in all_findings]
     allow_dicts = [a.to_dict() for a in all_allows]
     verify_dict = verify_res.to_dict() if verify_res is not None else None

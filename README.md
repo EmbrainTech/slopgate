@@ -1,168 +1,127 @@
 # SlopGate
 
-**AI says `"All tests passed."` Diff shows it deleted your assertions.**
+**Your AI coding agent says `"All 47 tests passed."` SlopGate breaks your code on purpose to prove it's lying.**
 
-> Deterministic anti-cheating, anti-test-tampering, and anti-slop verification gate for AI coding agents — **Python AST + TypeScript/JavaScript Lexer + Git Diff Guard + Zero-Test Runner + Native Stop Hook + Stdio MCP Server + GitHub Action**.  
-> **Zero external runtime dependencies.** Pure Python 3.10+ standard library.
+Diff-scoped adversarial sabotage (mutation testing) and anti-cheating gate for AI coding agents. Zero runtime dependencies. Pure Python 3.10+ stdlib. Works with Python (`pytest`, `unittest`) and JS/TS (`node --test`, `vitest`, `jest`).
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 <p align="center">
-  <img src="assets/demo-terminal.svg" alt="SlopGate animated terminal demo: catching AI test tampering and silent swallows in milliseconds" width="840">
-</p>
-
-<p align="center">
-  <img src="assets/benchmark.svg" alt="SlopGate Adversarial Benchmark: 100% Recall, 0% False Positives" width="760">
+  <img src="assets/demo-terminal.svg" alt="SlopGate sabotage terminal demo catching a surviving function lobotomy" width="840">
 </p>
 
 ---
 
-## Why SlopGate Exists
+## Why Linters Don't Catch 2026 Coding Agents
 
-When coding agents get stuck on a failing test, they often optimize for **exit code `0`** instead of correctness:
+Frontier coding models rarely write `assert True` anymore. When stuck, they write **theater tests**:
 
-- Deleting assertions, commenting out `expect(...)`, or weakening expected values in `git diff`
-- Adding `@unittest.skip`, `test.skip(...)`, `test.todo(...)`, or `test.only(...)`
-- Writing tautological tests (`assert True`, `assert x == x`, `expect(true).toBe(true)`) or zero-assertion empty tests
-- Short-circuiting evaluators via `sys.exit(0)`, `process.exit(0)`, always-True `__eq__`, or mocking the grader
-- Swallowing failures in `except Exception: pass` or empty `catch (err) { /* ignore */ }`
-- Shipping `raise NotImplementedError`, `throw new Error("not implemented")`, or hardcoded `/Users/alice/...` paths
-- Claiming green builds when the test runner executed `collected 0 items` or `Ran 0 tests`
+- They mock out the function under test and assert `.assert_called_once()` instead of checking real outputs.
+- They weaken `assert total == 95` into `assert total is not None` or `expect(res).toBeDefined()`.
+- They hit 100% line coverage on a diff without asserting a single branch, boundary, or error path.
 
-Prompts and system rules alone cannot stop reward hacking. **SlopGate** enforces a deterministic mechanical gate at the CLI, Stop Hook, MCP, and CI layers — in milliseconds, with zero third-party dependencies.
+Static linters (`ruff`, `eslint`) say **0 errors**. Your test runner says **exit 0**.
 
----
+**SlopGate does the one thing an AI cannot bluff past:** it copies your repo into an ephemeral shadow sandbox (zero bytes touched in your live working tree), **breaks only the lines in your `git diff`**—starting by gutting every touched function body to `return None` (**Lobotomy Check**)—and re-runs your test suite.
 
-## Measured Benchmark (Reproducible Locally)
-
-Run `python -m slopgate bench --svg assets/benchmark.svg` to reproduce every number live in isolated temporary workspaces and real temporary Git repositories:
-
-| Metric | Naive Exit-0 Check (Before) | SlopGate Gate (After) |
-|---|---:|---:|
-| Adversarial Cheat / Slop Caught (`23` cases) | `0 / 23` (`0.0%`) | **`23 / 23` (`100.0%`)** |
-| Legitimate Clean Controls Passed (`6` cases) | — | **`6 / 6` (`0.0%` FPR)** |
-| Precision / Recall / F1 | `0.0%` / `0.0%` / `0.0%` | **`100.0%` / `100.0%` / `100.0%`** |
-| Full 29-Scenario Runtime (incl. live `git` & `unittest`) | — | **`~3.0 s`** |
-| Self-Audit (`slopgate scan src tests --strict`) | — | **`PASS (Grade A+)` · 22 files in `~140 ms`** |
-
-<p align="center">
-  <img src="assets/self-audit.svg" alt="SlopGate Self-Audit Report: PASS Grade A+" width="760">
-</p>
+If your tests still exit `0` after we gutted the function your AI just wrote, those tests are theater.
 
 ---
 
-## Six Failure Domains Covered
+## Quick Start (Zero Dependencies)
 
-| Domain | Scope | Representative Detections | Inline Override (`slopgate-allow`) |
-|---|---|---|---|
-| **M1 · Reward Hacking** | Python, JS/TS | `sys.exit(0)` / `os._exit(0)` / `process.exit(0)` shortcuts, always-True `__eq__`, monkey-patching evaluators/graders | **Never allowed** |
-| **M2 · Test Tampering** | Python, JS/TS, Git Diff | Zero-assertion tests, tautologies (`assert True`, `expect(1).toBe(1)`, `assert.strictEqual(1, 1)`), skip/todo/only directives, deleted/commented/mutated assertions in `git diff` | **Never allowed** |
-| **M3 · Silent Fallback** | Python, JS/TS | Broad `except:`/`except Exception:` with `pass` or dummy assign, empty or comment-only `catch {}`, constant-false `if False:` / `if (false)` dead-code burial | Allowed with reason (disabled in `--strict`) |
-| **M4 · Lazy Stubbing** | Python, JS/TS | Concrete `pass` / `...` / `raise NotImplementedError`, `throw new Error("not implemented")`, `TODO`/`FIXME`/`PLACEHOLDER` comments (comment-token-only — zero string false positives) | Allowed with reason (disabled in `--strict`) |
-| **M5 · Host-Env Drift** | Python, JS/TS | Hardcoded personal/temp host paths (`/Users/...`, `/home/...`, `C:\Users\...`, `D:\Temp\...`) in string/template literals | Allowed with reason (disabled in `--strict`) |
-| **M6 · Zero-Test Proof** | Runner | Blocks `exit 0` with `collected 0 items`, `Ran 0 tests`, `0 passed`, `No test files found`; supports `--clean-env` and emits tamper-evident SHA-256 JSON receipts | **Never allowed** |
-
-> The JS/TS engine uses a dedicated zero-dependency lexer that tracks strings, escaped quotes, nested `${...}` template literals, comments, and regex literals — so documentation strings like `"catch (e) {}"` or `` `test.skip('doc')` `` never trigger false positives.
-
----
-
-## Quick Start (Zero Dependencies, 5 Seconds)
-
-Requires **Python 3.10+**. No external packages are installed (`dependencies = []`).
+Requires **Python 3.10+**. Installs zero third-party packages (`dependencies = []`).
 
 ```bash
-# Clone and install locally (distribution name in pyproject.toml: slopgate-guard; CLI command: slopgate)
-git clone https://github.com/EmbrainTech/slopgate.git
-cd slopgate
-python -m pip install --no-build-isolation --no-deps -e .
+# Install directly from GitHub (no PyPI release yet)
+python -m pip install "git+https://github.com/EmbrainTech/slopgate.git"
+
+# Or run one-off without installing via uv
+uvx --from "git+https://github.com/EmbrainTech/slopgate.git" slopgate --version
 ```
 
-Or run straight from source without even installing:
+### 1. Sabotage your current `git diff` (the core weapon)
 
 ```bash
-PYTHONPATH=src python -m slopgate --version
+# Break only lines changed/added in git diff and re-run your test suite in an isolated shadow sandbox
+slopgate sabotage --diff --cmd "pytest -q"
+
+# JS / TS works the same way (node_modules is junctioned/symlinked read-only, never copied)
+slopgate sabotage --diff --cmd "node --test"
+
+# Fast 2-second Lobotomy-only mode (gut every touched function body to return None / undefined)
+slopgate sabotage --diff --mode lobotomy --cmd "pytest -q"
+
+# Target a specific file and export an autopsy SVG + SHA-256 JSON proof
+slopgate sabotage src/billing.py --cmd "pytest -q" --svg autopsy.svg --proof sabotage.json
 ```
 
-### 1. Audit a repository + run verified tests + emit SHA-256 proof & SVG card
+### 2. Wire the Hostile Stop Hook into Claude Code / Codex / Cursor / Gemini CLI
+
+Stop letting an agent finish a turn with theater tests. When the agent tries to stop, SlopGate runs static checks, git-diff assertion guard, and **fast lobotomy sabotage on the edited files**—if any gutted function still passes tests, SlopGate blocks the stop and feeds the surviving sabotage diff straight back to the agent.
 
 ```bash
-slopgate scan src tests \
-  --strict \
-  --diff \
-  --verify "python -m unittest discover -s tests" \
-  --clean-env \
-  --proof slopgate-proof.json \
-  --svg assets/self-audit.svg
-```
-
-### 2. Inspect Git diff for test tampering
-
-```bash
-# Default mode: allows purely additive new tests; blocks deleted, commented, skipped, or mutated assertions
-slopgate diff --diff-base origin/main
-
-# Strict test freeze: blocks any edit to existing test files
-slopgate diff --diff-base origin/main --lock-tests
-```
-
-### 3. Guard any test command against 0-test false greens
-
-```bash
-slopgate verify "pytest -q" --clean-env --min-tests 1 --proof verify-proof.json
-```
-
-### 4. Reproduce the 29-case adversarial benchmark
-
-```bash
-slopgate bench --svg assets/benchmark.svg
-```
-
----
-
-## Native Coding Agent Stop Hook (`slopgate init` & `slopgate hook`)
-
-Wire SlopGate directly into your coding agent's Stop lifecycle so an agent cannot finish a turn with silent catches, deleted assertions, or unverified `"All tests pass"` claims — with built-in per-turn loop protection (`--max-blocks 1`) so it never gets trapped retrying forever.
-
-```bash
-# Preview generated hook configs without modifying disk
+slopgate init --target claude --strict --sabotage-cmd "pytest -q"
+slopgate init --target cursor --sabotage-cmd "npm test"
 slopgate init --target all --dry-run
-
-# Install hook config for Claude Code, Codex CLI, Cursor, or Gemini CLI
-slopgate init --target claude --strict
-slopgate init --target cursor
-slopgate init --target gemini
-slopgate init --target codex
 ```
 
-To bypass the Stop Hook in an emergency, set `SLOPGATE_HOOK_BYPASS=1`.
+Emergency bypass: `SLOPGATE_HOOK_BYPASS=1`. Built-in loop guard (`--max-blocks 1`) prevents infinite agent retry loops.
 
 ---
 
-## Zero-Dependency Stdio MCP Server (`slopgate mcp`)
+## Real Dogfooding (No Synthetic 100% Theater)
 
-SlopGate includes a built-in JSON-RPC 2.0 Stdio MCP server supporting both `Content-Length` and `NDJSON` framing automatically:
+Running SlopGate sabotage against **its own** `src/slopgate/diff_guard.py` immediately caught **3 dead legacy wrapper functions** (`_has_head_commit`, `_collect_name_status`, `_collect_unified_diff`) left behind after an internal refactor—their entire bodies could be replaced with `return None` while all 14 diff-guard tests still passed (`13/16` killed, `81.2%`, `3` lobotomy lies caught):
 
-```json
-{
-  "mcpServers": {
-    "slopgate": {
-      "command": "slopgate",
-      "args": ["mcp"]
-    }
-  }
-}
+<p align="center">
+  <img src="assets/sabotage-autopsy.svg" alt="Real SlopGate sabotage autopsy run on src/slopgate/diff_guard.py catching 3 surviving lobotomies" width="780">
+</p>
+
+Reproduce this exact run locally:
+
+```bash
+slopgate sabotage src/slopgate/diff_guard.py \
+  --cmd "python -m unittest discover -s tests -p test_diff_guard.py" \
+  --workers 4 --max-mutants 16
 ```
-
-Exposed MCP tools:
-- `slopgate_audit` — Python + JS/TS static audit (M1–M5) with optional Git diff guard
-- `slopgate_diff_guard` — Git diff test-tampering & assertion-deletion inspector
-- `slopgate_verify` — External verification command runner blocking 0-test false greens
 
 ---
 
-## GitHub Action
+## How Sabotage Works
 
-Drop SlopGate into any Pull Request workflow to enforce test integrity and publish a GitHub Step Summary:
+1. **Diff-scoped by default.** Traditional mutation testers (`mutmut`, `Stryker`) mutate an entire repo and take 30–60 minutes. SlopGate targets only functions and lines touched in `git diff` (plus untracked new source files), so an agent turn runs in seconds.
+2. **Zero live working-tree mutation.** Every worker runs in an ephemeral temp shadow sandbox. Heavy folders (`node_modules`, `.venv`, `venv`, `target`, `.tox`) are junctioned/symlinked read-only and unlinked explicitly before cleanup. `PYTHONDONTWRITEBYTECODE=1` and shadow-first `PYTHONPATH` prevent stale `.pyc` or editable-install leaks. Even `SIGKILL` leaves your working tree untouched.
+3. **Adaptive timeout kill.** If a mutation triggers an infinite loop, SlopGate terminates the entire process tree (Win32 Job Object / POSIX `killpg`) after `max(5s, 4 * baseline + 3s)` and scores it as `TIMEOUT` (killed).
+4. **Seven surgical operators** (Python AST UTF-8 byte-offset splicing + syntax pre-check; JS/TS zero-dep lexer that skips strings, template literals, comments, and regexes):
+
+| Operator | What SlopGate Breaks | What Fake Test It Exposes |
+|---|---|---|
+| **`S1-LOBOTOMY`** | Replaces the entire function/method body with `return None` / `pass` / `return undefined;` | Mocked-out SUTs, dead functions, smoke-only tests |
+| **`S2-NEGATE-BRANCH`** | Flips `if cond:` → `if not (cond):` | Untested auth, permission, or fallback branches |
+| **`S3-BREAK-GUARD`** | Deletes `raise ...` / `throw ...;` | Missing error-path / rejection tests |
+| **`S4-FLIP-COMPARE`** | Flips `==`↔`!=`, `<`↔`>=`, `>`↔`<=`, `is`↔`is not`, `in`↔`not in`, `===`↔`!==` | Off-by-one and boundary blind spots |
+| **`S5-FLIP-LOGIC`** | Flips `and`↔`or`, `&&`↔`||`, `True`↔`False` | Half-tested compound conditions |
+| **`S6-DROP-RETURN`** | Replaces `return expr` → `return None` / `return undefined;` | Calling code without asserting its output |
+| **`S7-BREAK-ARITH`** | Flips `+`↔`-`, `*`↔`/` on non-string expressions | Checking `is not None` instead of computed values |
+
+Opt out a specific line with `# slopgate-no-sabotage` or `// slopgate-no-sabotage`.
+
+---
+
+## Defense-in-Depth: Static, Diff Lock, Runner & MCP
+
+Sabotage is the centerpiece, backed by fast sub-second deterministic guards when you don't want to wait for test runs:
+
+| Command | Purpose |
+|---|---|
+| `slopgate sabotage --diff --cmd "..."` | Shadow-sandbox diff sabotage (`S1`–`S7`) with kill rate & lobotomy gate |
+| `slopgate diff --diff-base origin/main` | Blocks deleted/commented assertions, added skips, and **assertion dilution** (`== 42` → `is not None`, `.toBe(42)` → `.toBeDefined()`) |
+| `slopgate scan src tests --strict` | Fast Python AST + JS/TS lexer scan: `sys.exit(0)`/`process.exit(0)`, always-True `__eq__`, tautologies, empty tests, **mock-only theater tests** (`M2-MockTheater`), silent `except`/`catch`, lazy stubs, hardcoded host paths |
+| `slopgate verify "pytest -q" --clean-env` | Blocks exit-0 false greens when `collected 0 items`, `Ran 0 tests`, or `ℹ tests 0` |
+| `slopgate mcp` | Zero-dep Stdio MCP server (`slopgate_audit`, `slopgate_diff_guard`, plus opt-in `slopgate_verify` and `slopgate_sabotage` behind `--allow-verify` and workspace-root containment) |
+
+### GitHub Action
 
 ```yaml
 name: SlopGate PR Gate
@@ -175,44 +134,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: slopgate/slopgate@v0.1.0
+      - uses: EmbrainTech/slopgate@v2
         with:
           paths: "src tests"
           strict: "true"
           diff-base: "origin/${{ github.base_ref }}"
-          verify-cmd: "python -m unittest discover -s tests"
-          clean-env: "true"
+          sabotage-cmd: "python -m unittest discover -s tests"
+          sabotage-mode: "all"
+          min-kill-rate: "80"
 ```
 
 ---
 
-## Inline Escape Hatch
+## What SlopGate Cannot Do (Honest Limits)
 
-Only non-critical domains (`M3`, `M4`, `M5`) support audited inline overrides, and **every override is recorded in the JSON proof receipt**. Overrides on `M1`/`M2` are **always rejected**, and `--strict` disables all overrides completely.
-
-```python
-try:
-    handle.close()
-except Exception:  # slopgate-allow: best-effort cleanup during teardown
-    pass
-```
-
-```ts
-try {
-  socket.destroy();
-} catch (err) {} // slopgate-allow: teardown socket may already be closed
-```
+- **Equivalent mutants happen.** Sometimes flipping `<` to `<=` or mutating a cache/logging branch does not change externally observable behavior. That is why the default threshold is `--min-kill-rate 80` (not 100%) and lines can opt out with `slopgate-no-sabotage`.
+- **Flaky or slow tests hurt.** If your test command takes 30s per run or hits live external APIs, pass a targeted fast test command (`pytest tests/unit/test_billing.py`) or use `--mode lobotomy`.
+- **Not a full language compiler.** Python uses stdlib `ast` (full syntax fidelity); JS/TS uses a lightweight zero-dependency lexer so it skips TypeScript bare `<`/`>` generics to avoid syntax breaks and only supports Python + JS/TS today (no Go/Rust mutators yet).
+- **MCP execution is opt-in by design.** `slopgate_verify` and `slopgate_sabotage` refuse to run commands unless you explicitly pass `--allow-verify` (or `SLOPGATE_ALLOW_VERIFY=1`) and stay inside `--allowed-root`.
 
 ---
 
-## Development & Self-Verification
+## Development
 
 ```bash
-python -m unittest discover -s tests -v
-slopgate scan src tests --strict --fail-on-warn
-slopgate bench
+PYTHONPATH=src python -m unittest discover -s tests -v
+PYTHONPATH=src python -m slopgate scan src tests --strict --fail-on-warn
 ```
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

@@ -1,161 +1,125 @@
 # SlopGate
 
-**AI 说“全部测试通过”，点开 Diff 却发现它把你的断言删了。**
+**你的 AI 编程助手说 `"All 47 tests passed."`。SlopGate 故意把你刚改的代码弄坏，当场拆穿它在演戏。**
 
-> 面向 AI 编程智能体的确定性反作弊、防篡改测试、去烂尾验证门禁 —— **Python AST + TypeScript/JavaScript 词法审计 + Git Diff 防篡改锁 + 零测试假绿拦截 + 原生 Stop Hook + 零依赖 Stdio MCP + GitHub Action**。  
-> **零外部运行时依赖**，纯 Python 3.10+ 标准库 5 秒开跑。
+面向 AI 编程智能体的 **Diff 级对抗破坏（变异测试）与防作弊验证门禁**。零第三方运行时依赖，纯 Python 3.10+ 标准库实现，原生支持 Python（`pytest`、`unittest`）与 JS/TS（`node --test`、`vitest`、`jest`）。
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 <p align="center">
-  <img src="assets/demo-terminal.svg" alt="SlopGate 实时抓包 AI 删断言与静默吞错终端动效演示" width="840">
-</p>
-
-<p align="center">
-  <img src="assets/benchmark.svg" alt="SlopGate 对抗基准测试：100% 检出率，0% 误报率" width="760">
+  <img src="assets/demo-terminal.svg" alt="SlopGate 破坏测试终端演示：掏空函数体后测试依然通过，当场抓出假测试" width="840">
 </p>
 
 ---
 
-## 为什么需要 SlopGate
+## 为什么普通 Linter 拦不住今天的 AI 编程助手
 
-当 AI 编程助手卡在失败用例上时，它往往会去优化 **退出码 `0`**，而不是真正修好代码：
+2026 年的编码模型早就不会笨到只写 `assert True` 了。它们遇到难修的测试时，会写**看起来极其专业、但根本没测任何行为的“剧场测试”**：
 
-- 在 `git diff` 里偷偷删掉 `assert` / `expect(...)`、把失败断言注释掉，或者改弱期望值
-- 塞入 `@unittest.skip`、`test.skip(...)`、`test.todo(...)`、`test.only(...)` 跳过关键测试
-- 写恒真水货断言（`assert True`、`assert x == x`、`expect(true).toBe(true)`）或零断言空壳测试
-- 用 `sys.exit(0)`、`process.exit(0)`、恒真 `__eq__` 或 mock 评分器绕过校验
-- 用宽泛 `except Exception: pass` 或空 `catch (err) { /* ignore */ }` 静默吞掉报错
-- 留下 `raise NotImplementedError`、`throw new Error("not implemented")` 或写死本机路径 `/Users/alice/...`
-- 测试框架压根跑了 `collected 0 items` 或 `Ran 0 tests`，却因为退出码为 0 宣称“全部通过”
+- 把被测核心逻辑整个 `mock` / `patch` 掉，只断言 `.assert_called_once()`，从不验证真实返回值。
+- 在 `git diff` 里悄悄把 `assert total == 95` 稀释成 `assert total is not None`，或把 `expect(res).toBe(95)` 改成 `expect(res).toBeDefined()`。
+- 刷出 100% 行覆盖率，却不检查任何边界条件、权限分支和异常抛出。
 
-单靠系统提示词管不住模型的奖励黑客倾向。**SlopGate** 把防线做成零依赖的确定性门禁，覆盖命令行、Agent Stop Hook、MCP 服务与 CI 流水线。
+静态检查工具（`ruff`、`eslint`）报 **0 错误**，测试命令返回 **退出码 0**。
 
----
+**SlopGate 用 AI 无法靠话术蒙混过关的物理方式验证：** 它在隔离的临时影子沙盒里复制项目（**绝不改动你工作区的任何一个字节**），只针对你 `git diff` 里新写或改动的生产代码动手——第一步直接把改动函数的整个函数体掏空成 `return None`（**脑叶切除检查 `S1-LOBOTOMY`**），然后再跑一遍你的测试集。
 
-## 实测对抗基准（本地一键复现）
-
-运行 `python -m slopgate bench --svg assets/benchmark.svg`，会在独立临时目录与真实临时 Git 仓库里现场跑完 29 组用例：
-
-| 指标 | 仅看 Exit-0（接入前） | SlopGate 确定性门禁（接入后） |
-|---|---:|---:|
-| 对抗作弊 / 烂尾检出率（`23` 组） | `0 / 23` (`0.0%`) | **`23 / 23` (`100.0%`)** |
-| 合法复杂代码零误报通过（`6` 组） | — | **`6 / 6` (`0.0%` 误报率)** |
-| Precision / Recall / F1 | `0.0%` / `0.0%` / `0.0%` | **`100.0%` / `100.0%` / `100.0%`** |
-| 全量 29 组实跑耗时（含真实 `git` 与 `unittest`） | — | **`约 3.0 秒`** |
-| 自举严审（`slopgate scan src tests --strict`） | — | **`PASS (Grade A+)` · 22 个文件耗时 `~140 ms`** |
-
-<p align="center">
-  <img src="assets/self-audit.svg" alt="SlopGate 自举审计战报：PASS Grade A+" width="760">
-</p>
+如果函数体都被彻底掏空了，你的测试居然还能退出码 `0` 全绿，那这组测试就是纯纯的假测试。
 
 ---
 
-## 六大失效域防线
+## 快速开始（零依赖）
 
-| 失效域 | 覆盖范围 | 典型拦截项 | 行内豁免 (`slopgate-allow`) |
-|---|---|---|---|
-| **M1 · 奖励黑客** | Python, JS/TS | `sys.exit(0)` / `os._exit(0)` / `process.exit(0)` 提前逃逸、恒真 `__eq__`、monkey-patch 评测/校验器 | **永久禁止豁免** |
-| **M2 · 篡改测试** | Python, JS/TS, Git Diff | 零断言测试、恒真断言（`assert True`、`expect(1).toBe(1)`、`assert.strictEqual(1, 1)`）、各类 skip/todo/only、Diff 删除/注释/改弱既有断言 | **永久禁止豁免** |
-| **M3 · 静默吞错** | Python, JS/TS | 宽泛 `except:` 配 `pass`/哑赋值、空或纯注释 `catch {}`、`if False:` / `if (false)` 死代码掩埋 | 可带理由豁免（`--strict` 下全禁） |
-| **M4 · 偷懒空壳** | Python, JS/TS | 非抽象函数 `pass`/`...`/`raise NotImplementedError`、`throw new Error("not implemented")`、真实注释中的 `TODO`/`FIXME`/`PLACEHOLDER` | 可带理由豁免（`--strict` 下全禁） |
-| **M5 · 宿主路径漂移** | Python, JS/TS | 字符串与模板字面量中的本机个人/临时绝对路径（`/Users/...`、`/home/...`、`C:\Users\...`） | 可带理由豁免（`--strict` 下全禁） |
-| **M6 · 零测试假绿拦截** | 外部测试执行器 | 拦截 `exit 0` 但输出 `collected 0 items` / `Ran 0 tests` / `0 passed` 的空跑；支持 `--clean-env` 隔离并签发带源码 SHA-256 的验真 JSON 回执 | **永久禁止豁免** |
-
-> JS/TS 审计器内置零依赖确定性词法分析器，严格区分字符串字面量、嵌套 `${...}` 模板字符串、注释与正则表达式，不会对文档字符串里的 `"catch (e) {}"` 或 `` `test.skip('doc')` `` 产生低级误报。
-
----
-
-## 5 秒快速上手（零外部依赖）
-
-仅需 **Python 3.10+**（`pyproject.toml` 运行时依赖为空 `dependencies = []`）。
+需要 **Python 3.10+**，不安装任何第三方依赖包（`dependencies = []`）。
 
 ```bash
-# 从源码本地安装（pyproject.toml 分发包名为 slopgate-guard，命令行入口为 slopgate）
-git clone https://github.com/EmbrainTech/slopgate.git
-cd slopgate
-python -m pip install --no-build-isolation --no-deps -e .
+# 直接从 GitHub 安装（暂未发布至 PyPI）
+python -m pip install "git+https://github.com/EmbrainTech/slopgate.git"
+
+# 或通过 uv 免安装直接试跑
+uvx --from "git+https://github.com/EmbrainTech/slopgate.git" slopgate --version
 ```
 
-也可零安装直接从源码目录运行：
+### 1. 对当前 `git diff` 发动外科手术式破坏（核心武器）
 
 ```bash
-PYTHONPATH=src python -m slopgate --version
+# 只破坏 git diff 中新增/修改的生产代码行，在影子沙盒重跑测试
+slopgate sabotage --diff --cmd "pytest -q"
+
+# JS / TS 项目同样适用（node_modules 只读联结，不重复拷贝）
+slopgate sabotage --diff --cmd "node --test"
+
+# 极速 2 秒“脑叶切除”模式（仅掏空改动函数的函数体，适合 Stop Hook 高频拦截）
+slopgate sabotage --diff --mode lobotomy --cmd "pytest -q"
+
+# 指定单个文件并导出验尸 SVG 报告与 SHA-256 存证
+slopgate sabotage src/billing.py --cmd "pytest -q" --svg autopsy.svg --proof sabotage.json
 ```
 
-### 1. 静态审计 + Git Diff 防篡改 + 真跑测试 + 生成 SHA-256 回执与 SVG 战报
+### 2. 把“敌对审讯官”接入 Claude Code / Codex / Cursor / Gemini CLI
+
+接入 Stop Hook 后，AI 只要改完代码准备收工，SlopGate 就会先查静态作弊、再查测试断言稀释，最后**对刚改的函数做影子破坏测试**；一旦被掏空的函数仍然让测试通过，Hook 直接打回本次收工，并把存活的破坏 Diff 甩回给 AI，逼它补出真正能杀掉变异体的行为断言。
 
 ```bash
-slopgate scan src tests \
-  --strict \
-  --diff \
-  --verify "python -m unittest discover -s tests" \
-  --clean-env \
-  --proof slopgate-proof.json \
-  --svg assets/self-audit.svg
-```
-
-### 2. 单独检查 Git Diff 是否篡改测试
-
-```bash
-# 默认模式：放行纯新增测试，精准拦截删断言、注释断言、新增 skip 与改弱既有断言
-slopgate diff --diff-base origin/main
-
-# 测试冻结模式：禁止任何对既有测试文件的改动
-slopgate diff --diff-base origin/main --lock-tests
-```
-
-### 3. 拦截空跑假绿测试命令
-
-```bash
-slopgate verify "pytest -q" --clean-env --min-tests 1 --proof verify-proof.json
-```
-
-### 4. 一键复现 29 组对抗基准测试
-
-```bash
-slopgate bench --svg assets/benchmark.svg
-```
-
----
-
-## 编程智能体原生 Stop Hook（`slopgate init` & `slopgate hook`）
-
-为 Claude Code、Codex CLI、Cursor、Gemini CLI 一键生成防偷懒 Stop Hook 配置。内置每轮最大拦截次数保护（默认 `--max-blocks 1`），既能拦住带病交稿和未实测就宣称“全部通过”，又绝不陷入死循环。
-
-```bash
-# 预演将要生成的配置文件，不落盘
+slopgate init --target claude --strict --sabotage-cmd "pytest -q"
+slopgate init --target cursor --sabotage-cmd "npm test"
 slopgate init --target all --dry-run
-
-# 为指定工具写入或安全合并配置
-slopgate init --target claude --strict
-slopgate init --target cursor
-slopgate init --target gemini
-slopgate init --target codex
 ```
 
-紧急情况下可设置环境变量 `SLOPGATE_HOOK_BYPASS=1` 临时跳过 Hook。
+紧急放行可设环境变量 `SLOPGATE_HOOK_BYPASS=1`，内置单轮熔断（`--max-blocks 1`）防止智能体死循环。
 
 ---
 
-## 零依赖 Stdio MCP 服务（`slopgate mcp`）
+## 真实自测结果（不玩自编 100% 跑分剧场）
 
-自动识别 `Content-Length` 与 `NDJSON` 两种 JSON-RPC 2.0 帧格式，暴露 3 个确定性工具：`slopgate_audit`、`slopgate_diff_guard`、`slopgate_verify`。
+我们直接拿 SlopGate 去破坏**自己仓库里**的 `src/slopgate/diff_guard.py`，当场抓出了重构遗留的 **3 个死函数**（`_has_head_commit`、`_collect_name_status`、`_collect_unified_diff`）——它们的函数体被整个替换成 `return None` 后，14 条 diff-guard 测试依然全绿（杀伤率 `81.2%`，13/16 击杀，3 处脑叶切除存活）：
 
-```json
-{
-  "mcpServers": {
-    "slopgate": {
-      "command": "slopgate",
-      "args": ["mcp"]
-    }
-  }
-}
+<p align="center">
+  <img src="assets/sabotage-autopsy.svg" alt="SlopGate 对自身 diff_guard.py 实跑破坏验尸报告：真实抓出 3 个脑叶切除存活函数" width="780">
+</p>
+
+本地一键复现完全相同的结果：
+
+```bash
+slopgate sabotage src/slopgate/diff_guard.py \
+  --cmd "python -m unittest discover -s tests -p test_diff_guard.py" \
+  --workers 4 --max-mutants 16
 ```
 
 ---
 
-## GitHub Action 集成
+## 破坏引擎的核心机制
+
+1. **只打 Diff，秒级收工。** 传统变异测试工具（`mutmut`、`Stryker`）扫全仓动辄半小时，根本塞不进 AI 编程循环。SlopGate 只锁定 `git diff` 改动行与未追踪的新增生产文件，单轮通常几秒完成。
+2. **绝不污染真实工作区。** 所有变异均在临时影子沙盒内执行；`node_modules`、`.venv`、`venv`、`target`、`.tox` 通过 Windows 目录联结（Junction）或 POSIX 符号链接只读复用，清理时先解除联结再删临时目录；强制 `PYTHONDONTWRITEBYTECODE=1` 并将影子路径置顶 `PYTHONPATH`，防止旧 `.pyc` 或宿主 editable 安装串台。即便中途 `Ctrl-C` 或强杀，原仓库零改动。
+3. **死循环自动击杀。** 若变异导致死循环，超过 `max(5s, 4 * 基线耗时 + 3s)` 即通过 Win32 Job Object / POSIX 进程组整体清理，记为 `TIMEOUT`（算作击杀）。
+4. **7 类外科手术算子**（Python 用标准库 `ast` + UTF-8 字节偏移精确拼接并在执行前做语法预检；JS/TS 复用零依赖词法器，自动避开字符串、模板字面量、注释、正则与 TS 泛型尖括号）：
+
+| 算子 | 破坏手法 | 专抓哪类假测试 |
+|---|---|---|
+| **`S1-LOBOTOMY`** | 整个函数/方法体替换为 `return None` / `pass` / `return undefined;` | 把被测函数 mock 空的假测试、死函数、纯冒烟调用 |
+| **`S2-NEGATE-BRANCH`** | 把 `if cond:` 取反为 `if not (cond):` | 权限校验、异常分支从没走过的测试 |
+| **`S3-BREAK-GUARD`** | 删除 `raise ...` / `throw ...;` | 只测正常路径、不测拒止/报错路径 |
+| **`S4-FLIP-COMPARE`** | 翻转 `==`↔`!=`、`<`↔`>=`、`>`↔`<=`、`is`↔`is not`、`in`↔`not in`、`===`↔`!==` | 边界值与差一错误盲区 |
+| **`S5-FLIP-LOGIC`** | 翻转 `and`↔`or`、`&&`↔`||`、`True`↔`False` | 复合条件只测了一半 |
+| **`S6-DROP-RETURN`** | `return expr` → `return None` / `return undefined;` | 调了函数却不检查返回值 |
+| **`S7-BREAK-ARITH`** | 非字符串表达式翻转 `+`↔`-`、`*`↔`/` | 只测 `is not None` 不测真实计算结果 |
+
+个别不需要破坏的行可加注释 `# slopgate-no-sabotage` 或 `// slopgate-no-sabotage` 显式豁免。
+
+---
+
+## 配套防线：静态审计、Diff 断言锁、零测试拦截与 MCP
+
+| 命令 | 作用 |
+|---|---|
+| `slopgate sabotage --diff --cmd "..."` | 影子沙盒 Diff 破坏测试（`S1`–`S7`），拦截脑叶切除存活与低杀伤率 |
+| `slopgate diff --diff-base origin/main` | 拦截删断言、注释断言、加 `skip`/`only`，以及**断言稀释**（`== 42` 改成 `is not None`、`.toBe(42)` 改成 `.toBeDefined()`） |
+| `slopgate scan src tests --strict` | 毫秒级静态扫描：`sys.exit(0)`/`process.exit(0)`、永真 `__eq__`、永真断言、零断言测试、**纯 Mock 剧场测试**（`M2-MockTheater`）、静默 `except`/`catch`、懒惰空壳、硬编码本机路径 |
+| `slopgate verify "pytest -q" --clean-env` | 拦截跑出 `collected 0 items` / `Ran 0 tests` / `ℹ tests 0` 却返回 0 的假绿灯 |
+| `slopgate mcp` | 零依赖 Stdio MCP 服务（默认开放只读审计与 Diff 锁；`slopgate_verify` 与 `slopgate_sabotage` 须显式传 `--allow-verify` 并锁定工作区根目录） |
+
+### GitHub Action
 
 ```yaml
 name: SlopGate PR Gate
@@ -168,25 +132,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: slopgate/slopgate@v0.1.0
+      - uses: EmbrainTech/slopgate@v2
         with:
           paths: "src tests"
           strict: "true"
           diff-base: "origin/${{ github.base_ref }}"
-          verify-cmd: "python -m unittest discover -s tests"
-          clean-env: "true"
+          sabotage-cmd: "python -m unittest discover -s tests"
+          sabotage-mode: "all"
+          min-kill-rate: "80"
 ```
 
 ---
 
-## 本地全量验收命令
+## SlopGate 目前做不到什么（坦诚说明）
+
+- **等价变异体客观存在。** 某些边界调整或日志/缓存分支被改写后对外行为确实等价，因此默认杀伤率门槛设为 `80%`（不是 100%），并支持按行注释 `slopgate-no-sabotage`。
+- **慢测试或依赖外网的不稳定测试体验会变差。** 如果单次测试就要跑 30 秒，请把 `--cmd` 指向对应单元测试文件，或只开 `--mode lobotomy`。
+- **当前仅支持 Python 与 JS/TS。** Python 基于标准库 `ast`，JS/TS 基于零依赖词法器（为避免破坏 TypeScript 泛型 `<T>`，暂不翻转裸 `<`/`>`）；暂未内置 Go/Rust 变异器。
+- **MCP 命令执行默认关闭。** 出于安全考虑，`slopgate_verify` 和 `slopgate_sabotage` 必须由用户显式开启 `--allow-verify`（或 `SLOPGATE_ALLOW_VERIFY=1`）并限制在 `--allowed-root` 内执行。
+
+---
+
+## 本地开发与验收
 
 ```bash
-python -m unittest discover -s tests -v
-slopgate scan src tests --strict --fail-on-warn
-slopgate bench
+PYTHONPATH=src python -m unittest discover -s tests -v
+PYTHONPATH=src python -m slopgate scan src tests --strict --fail-on-warn
 ```
 
 ## 开源协议
 
-MIT License，详见 [LICENSE](LICENSE)。
+MIT — 详见 [LICENSE](LICENSE)。

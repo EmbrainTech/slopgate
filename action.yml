@@ -1,9 +1,9 @@
-name: "SlopGate Verification Gate"
-description: "Deterministic anti-cheating, anti-test-tampering, and anti-slop gate for AI coding agents (Python + JS/TS + Git Diff + Zero-Test Runner)."
+name: "SlopGate Sabotage & Verification Gate"
+description: "Diff-scoped adversarial sabotage (mutation) & anti-cheating lie detector for AI coding agents."
 author: "EmbrainTech"
 branding:
-  icon: "shield"
-  color: "green"
+  icon: "zap"
+  color: "red"
 
 inputs:
   paths:
@@ -46,6 +46,22 @@ inputs:
     description: "Path to write Camo-safe adaptive SVG audit report"
     required: false
     default: "slopgate-report.svg"
+  sabotage-cmd:
+    description: "Optional test command for diff-scoped adversarial sabotage (breaks touched code in a shadow sandbox to expose theater tests)"
+    required: false
+    default: ""
+  sabotage-mode:
+    description: "Sabotage depth: all (lobotomy + surgical operators) or lobotomy (fast function gutting)"
+    required: false
+    default: "all"
+  sabotage-max-mutants:
+    description: "Maximum mutants to execute during sabotage (default: 24)"
+    required: false
+    default: "24"
+  min-kill-rate:
+    description: "Minimum required sabotage kill rate percentage 0-100 (default: 80)"
+    required: false
+    default: "80"
   python-version:
     description: "Python version to use (>=3.10)"
     required: false
@@ -67,6 +83,15 @@ outputs:
   proof-sha256:
     description: "Tamper-evident SHA-256 digest of the proof receipt"
     value: ${{ steps.run-slopgate.outputs.proof_sha256 }}
+  sabotage-verdict:
+    description: "Sabotage verdict (PASS, FAIL, NO_MUTANTS, BASELINE_FAILED, or empty)"
+    value: ${{ steps.run-slopgate.outputs.sabotage_verdict }}
+  kill-rate:
+    description: "Sabotage kill rate percentage (0.0-100.0)"
+    value: ${{ steps.run-slopgate.outputs.kill_rate }}
+  survivors:
+    description: "Number of surviving sabotage mutants"
+    value: ${{ steps.run-slopgate.outputs.survivors }}
 
 runs:
   using: "composite"
@@ -80,7 +105,8 @@ runs:
       id: run-slopgate
       shell: bash
       env:
-        PYTHONPATH: ${{ github.action_path }}/src
+        MSYS_NO_PATHCONV: "1"
+        SG_ACTION_SRC: ${{ github.action_path }}/src
         SG_PATHS: ${{ inputs.paths }}
         SG_STRICT: ${{ inputs.strict }}
         SG_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
@@ -91,8 +117,20 @@ runs:
         SG_MIN_TESTS: ${{ inputs.min-tests }}
         SG_PROOF_OUT: ${{ inputs.proof-out }}
         SG_SVG_OUT: ${{ inputs.svg-out }}
+        SG_SABOTAGE_CMD: ${{ inputs.sabotage-cmd }}
+        SG_SABOTAGE_MODE: ${{ inputs.sabotage-mode }}
+        SG_SABOTAGE_MAX_MUTANTS: ${{ inputs.sabotage-max-mutants }}
+        SG_MIN_KILL_RATE: ${{ inputs.min-kill-rate }}
       run: |
         set +e
+        set -f
+        SEP=":"
+        case "$(uname -s 2>/dev/null || echo '')" in
+          MINGW*|MSYS*|CYGWIN*) SEP=";" ;;
+        esac
+        export PYTHONPATH="${SG_ACTION_SRC}${PYTHONPATH:+${SEP}${PYTHONPATH}}"
+
+        if [ -n "$SG_PROOF_OUT" ]; then rm -f "$SG_PROOF_OUT"; fi
         CMD=(python -m slopgate scan)
         for p in $SG_PATHS; do
           CMD+=("$p")
@@ -109,32 +147,67 @@ runs:
         "${CMD[@]}"
         EXIT_CODE=$?
 
-        if [ -f "$SG_PROOF_OUT" ]; then
-          python - "$SG_PROOF_OUT" <<'PY'
+        SAB_EXIT=0
+        SAB_PROOF=""
+        if [ -n "$SG_SABOTAGE_CMD" ]; then
+          SAB_PROOF="${RUNNER_TEMP:-/tmp}/slopgate-sabotage-$$.json"
+          rm -f "$SAB_PROOF"
+          SAB_CMD=(python -m slopgate sabotage)
+          for p in $SG_PATHS; do
+            SAB_CMD+=("$p")
+          done
+          SAB_CMD+=(--cmd "$SG_SABOTAGE_CMD" --mode "$SG_SABOTAGE_MODE" --max-mutants "$SG_SABOTAGE_MAX_MUTANTS" --min-kill-rate "$SG_MIN_KILL_RATE" --min-tests "$SG_MIN_TESTS" --proof "$SAB_PROOF")
+          if [ -n "$SG_DIFF_BASE" ]; then SAB_CMD+=(--diff --diff-base "$SG_DIFF_BASE"); fi
+          if [ "$SG_CLEAN_ENV" = "true" ]; then SAB_CMD+=(--clean-env); fi
+          "${SAB_CMD[@]}"
+          SAB_EXIT=$?
+        fi
+
+        if [ -f "$SG_PROOF_OUT" ] || { [ -n "$SAB_PROOF" ] && [ -f "$SAB_PROOF" ]; }; then
+          python - "$SG_PROOF_OUT" "$SAB_PROOF" <<'PY'
         import json, os, sys
-        data = json.load(open(sys.argv[1], encoding="utf-8"))
         out_path = os.environ.get("GITHUB_OUTPUT")
-        if out_path:
-            with open(out_path, "a", encoding="utf-8") as fh:
-                fh.write(f"verdict={data['verdict']}\n")
-                fh.write(f"grade={data['grade']}\n")
-                fh.write(f"blockers={data['blocker_count']}\n")
-                fh.write(f"warnings={data['warn_count']}\n")
-                fh.write(f"proof_sha256={data['proof_sha256']}\n")
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-        if summary_path:
-            with open(summary_path, "a", encoding="utf-8") as sf:
-                sf.write(f"## SlopGate Verification Gate: **{data['verdict']}** (Grade `{data['grade']}`)\n\n")
-                sf.write(f"| Metric | Value |\n|---|---|\n")
-                sf.write(f"| Files Scanned | `{data['files_scanned']}` ({data['py_files']} Python, {data['js_ts_files']} JS/TS) |\n")
-                sf.write(f"| Blockers | `{data['blocker_count']}` |\n")
-                sf.write(f"| Warnings | `{data['warn_count']}` |\n")
-                sf.write(f"| Source Tree SHA-256 | `{data['source_tree_sha256'][:16]}...` |\n")
-                sf.write(f"| Proof Receipt SHA-256 | `{data['proof_sha256'][:16]}...` |\n\n")
-                if data["findings"]:
-                    sf.write("### Findings\n\n")
-                    for item in data["findings"][:20]:
-                        sf.write(f"- **[{item['severity']}]** `{item['rule']}` `{item['file']}:{item['line']}` -- {item['message']}\n")
+        if os.path.isfile(sys.argv[1]):
+            data = json.load(open(sys.argv[1], encoding="utf-8"))
+            if out_path:
+                with open(out_path, "a", encoding="utf-8") as fh:
+                    fh.write(f"verdict={data['verdict']}\n")
+                    fh.write(f"grade={data['grade']}\n")
+                    fh.write(f"blockers={data['blocker_count']}\n")
+                    fh.write(f"warnings={data['warn_count']}\n")
+                    fh.write(f"proof_sha256={data['proof_sha256']}\n")
+            if summary_path:
+                with open(summary_path, "a", encoding="utf-8") as sf:
+                    sf.write(f"## SlopGate Static & Diff Audit: **{data['verdict']}**\n\n")
+                    sf.write(f"| Metric | Value |\n|---|---|\n")
+                    sf.write(f"| Files Scanned | `{data['files_scanned']}` ({data['py_files']} Python, {data['js_ts_files']} JS/TS) |\n")
+                    sf.write(f"| Blockers | `{data['blocker_count']}` |\n")
+                    sf.write(f"| Warnings | `{data['warn_count']}` |\n")
+                    sf.write(f"| Proof SHA-256 | `{data['proof_sha256'][:16]}...` |\n\n")
+                    if data["findings"]:
+                        sf.write("### Findings\n\n")
+                        for item in data["findings"][:20]:
+                            sf.write(f"- **[{item['severity']}]** `{item['rule']}` `{item['file']}:{item['line']}` -- {item['message']}\n")
+        if os.path.isfile(sys.argv[2]):
+            sdata = json.load(open(sys.argv[2], encoding="utf-8"))
+            pct = round(float(sdata.get("kill_rate", 0.0)) * 100.0, 1)
+            if out_path:
+                with open(out_path, "a", encoding="utf-8") as fh:
+                    fh.write(f"sabotage_verdict={sdata['verdict']}\n")
+                    fh.write(f"kill_rate={pct}\n")
+                    fh.write(f"survivors={sdata['survived_count']}\n")
+            if summary_path:
+                with open(summary_path, "a", encoding="utf-8") as sf:
+                    sf.write(f"\n## SlopGate Sabotage Autopsy: **{sdata['verdict']}** (`{pct}%` killed)\n\n")
+                    sf.write(f"| Mutants | Killed | Timeouts | Survived | Lobotomy Lies |\n|---:|---:|---:|---:|---:|\n")
+                    sf.write(f"| `{sdata['total_mutants']}` | `{sdata['killed_count']}` | `{sdata['timeout_count']}` | `{sdata['survived_count']}` | `{sdata['lobotomy_survived_count']}` |\n\n")
+                    surv = [r for r in sdata.get("results", []) if r.get("status") == "SURVIVED"]
+                    if surv:
+                        sf.write("### Surviving Sabotages (Tests Still Exited 0)\n\n")
+                        for item in surv[:15]:
+                            sf.write(f"- **`{item['operator']}`** `{item['file']}:{item['line']}` (`{item['symbol']}`) -- {item['description']}\n")
         PY
         fi
-        exit $EXIT_CODE
+        if [ "$EXIT_CODE" -ne 0 ]; then exit $EXIT_CODE; fi
+        exit $SAB_EXIT

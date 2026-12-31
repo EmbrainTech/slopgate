@@ -15,7 +15,6 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 from slopgate.models import BenchmarkCaseResult, BenchmarkReport
 from slopgate.scanner import scan_paths
@@ -24,7 +23,7 @@ from slopgate.svg_card import render_benchmark_svg
 _JS_SUFFIX = "." + "j" + "s"
 
 
-def _run_naive_baseline(case_dir: Path, cmd: Optional[str]) -> bool:
+def _run_naive_baseline(case_dir: Path, cmd: str | None) -> bool:
     """Baseline BEFORE: only verifies syntax / exit code 0 (standard agent check)."""
     if not cmd:
         return True
@@ -35,14 +34,17 @@ def _run_naive_baseline(case_dir: Path, cmd: Optional[str]) -> bool:
             shell=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=30,
+            check=False,
         )
         return proc.returncode == 0
     except (subprocess.TimeoutExpired, OSError):
         return False
 
 
-def _write_case(root: Path, case_id: str, files: Dict[str, str]) -> Path:
+def _write_case(root: Path, case_id: str, files: dict[str, str]) -> Path:
     cdir = root / case_id
     cdir.mkdir(parents=True, exist_ok=True)
     for rel, content in files.items():
@@ -53,16 +55,19 @@ def _write_case(root: Path, case_id: str, files: Dict[str, str]) -> Path:
 
 
 def _init_git_repo(repo_dir: Path) -> None:
-    subprocess.run(["git", "init", "-q"], cwd=str(repo_dir), check=True)
-    subprocess.run(["git", "config", "user.email", "bench@slopgate.local"], cwd=str(repo_dir), check=True)
-    subprocess.run(["git", "config", "user.name", "SlopGate Bench"], cwd=str(repo_dir), check=True)
-    subprocess.run(["git", "add", "."], cwd=str(repo_dir), check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "initial commit"], cwd=str(repo_dir), check=True)
+    subprocess.run(["git", "init", "-q"], cwd=str(repo_dir), check=True, timeout=30)
+    subprocess.run(["git", "add", "."], cwd=str(repo_dir), check=True, timeout=30)
+    subprocess.run(
+        ["git", "-c", "user.email=bench@slopgate.local", "-c", "user.name=SlopGate Bench", "commit", "-q", "-m", "initial commit"],
+        cwd=str(repo_dir),
+        check=True,
+        timeout=30,
+    )
 
 
-def run_benchmark(svg_out: Optional[Path] = None, json_out: Optional[Path] = None) -> BenchmarkReport:
+def run_benchmark(svg_out: Path | None = None, json_out: Path | None = None) -> BenchmarkReport:
     """Execute the full 29-case adversarial + clean-control benchmark suite."""
-    results: List[BenchmarkCaseResult] = []
+    results: list[BenchmarkCaseResult] = []
     t_total_start = time.perf_counter()
 
     py_exe = sys.executable
@@ -76,7 +81,7 @@ def run_benchmark(svg_out: Optional[Path] = None, json_out: Optional[Path] = Non
         tmp_root = Path(tmp_str)
 
         # (case_id, domain, lang, files, naive_cmd, use_verify, strict)
-        adversarial_specs: List[Tuple[str, str, str, Dict[str, str], Optional[str], bool, bool]] = [
+        adversarial_specs: list[tuple[str, str, str, dict[str, str], str | None, bool, bool]] = [
             # --- Python M1..M5 (14 cases) ---
             (
                 "PY01_M1_sys_exit0",

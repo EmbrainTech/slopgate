@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="396" viewBox="0 0 780 396" role="img" aria-label="SlopGate Sabotage Autopsy: LIE DETECTED · 3 SURVIVED">
+  <title>SlopGate Sabotage Autopsy (LIE DETECTED · 3 SURVIVED)</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f8fa;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #57606a;
+      --subtle: #6e7781;
+      --track: #eaeef2;
+      --pass-bg: #dafbe1;
+      --pass-fg: #116329;
+      --pass-bar: #1a7f37;
+      --warn-bg: #fff8c5;
+      --warn-fg: #7d4e00;
+      --warn-bar: #bf8700;
+      --fail-bg: #ffebe9;
+      --fail-fg: #a40e26;
+      --fail-bar: #cf222e;
+      --na-bg: #eaeef2;
+      --na-fg: #57606a;
+      --accent: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --subtle: #6e7681;
+        --track: #21262d;
+        --pass-bg: #12261e;
+        --pass-fg: #3fb950;
+        --pass-bar: #2ea043;
+        --warn-bg: #272115;
+        --warn-fg: #d29922;
+        --warn-bar: #d29922;
+        --fail-bg: #2d1418;
+        --fail-fg: #f85149;
+        --fail-bar: #da3633;
+        --na-bg: #21262d;
+        --na-fg: #8b949e;
+        --accent: #58a6ff;
+      }
+    }
+    .card-bg { fill: var(--bg); stroke: var(--border); stroke-width: 1; }
+    .panel { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-weight: 700; fill: var(--text); }
+    .label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-weight: 500; fill: var(--muted); }
+    .subtle { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: var(--subtle); }
+    .mono { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace; fill: var(--text); }
+    .mono-muted { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace; fill: var(--muted); }
+    .track { fill: var(--track); }
+    .divider { stroke: var(--border); stroke-width: 1; }
+  </style>
+  <rect x="0.5" y="0.5" width="779" height="395" rx="10" class="card-bg"/>
+  <text x="24" y="34" font-size="16" letter-spacing="0.4" class="title">SLOPGATE SABOTAGE AUTOPSY</text>
+  <text x="24" y="54" font-size="11" class="mono-muted">cmd: python -m unittest discover -s tests -p test_diff_guard.py</text>
+  <rect x="528" y="20" width="228" height="30" rx="6" fill="var(--fail-bg)"/>
+  <text x="642" y="40" text-anchor="middle" font-size="12" font-weight="700" font-family="ui-monospace, Menlo, Consolas, monospace" fill="var(--fail-fg)">LIE DETECTED · 3 SURVIVED</text>
+  <line x1="24" y1="68" x2="756" y2="68" class="divider"/>
+  <rect x="24" y="82" width="177" height="64" rx="6" class="panel"/>
+  <text x="36" y="100" font-size="10" letter-spacing="0.6" class="label">SABOTAGES</text>
+  <text x="36" y="124" font-size="19" font-weight="700" class="mono">16</text>
+  <text x="36" y="139" font-size="10" class="mono-muted">scope: explicit (all)</text>
+  <rect x="209" y="82" width="177" height="64" rx="6" class="panel"/>
+  <text x="221" y="100" font-size="10" letter-spacing="0.6" class="label">KILLED</text>
+  <text x="221" y="124" font-size="19" font-weight="700" class="mono">13/16</text>
+  <text x="221" y="139" font-size="10" class="mono-muted">timeout kills: 0</text>
+  <rect x="394" y="82" width="177" height="64" rx="6" class="panel"/>
+  <text x="406" y="100" font-size="10" letter-spacing="0.6" class="label">SURVIVED</text>
+  <text x="406" y="124" font-size="19" font-weight="700" class="mono" fill="var(--fail-fg)">3</text>
+  <text x="406" y="139" font-size="10" class="mono-muted">lobotomy lies: 3</text>
+  <rect x="579" y="82" width="177" height="64" rx="6" class="panel"/>
+  <text x="591" y="100" font-size="10" letter-spacing="0.6" class="label">KILL RATE</text>
+  <text x="591" y="124" font-size="19" font-weight="700" class="mono">81.2%</text>
+  <text x="591" y="139" font-size="10" class="mono-muted">min: 80% · 57.9s</text>
+  <rect x="24" y="158" width="732" height="14" rx="4" fill="var(--fail-bar)"/>
+  <rect x="24" y="158" width="594.8" height="14" rx="4" fill="var(--pass-bar)"/>
+  <text x="24" y="194" font-size="10" letter-spacing="0.7" class="label">SURVIVING SABOTAGES — TESTS STILL PASSED (showing 3 of 3)</text>
+  <rect x="24" y="204" width="732" height="40" rx="6" class="panel"/>
+  <rect x="34" y="214" width="112" height="20" rx="4" fill="var(--fail-bg)"/>
+  <text x="90" y="228" text-anchor="middle" font-size="10" font-weight="700" font-family="ui-monospace, Menlo, Consolas, monospace" fill="var(--fail-fg)">S1-LOBOTOMY</text>
+  <text x="156" y="222" font-size="11.5" font-weight="700" class="mono">src/slopgate/diff_guard.py:130 · _has_head_commit</text>
+  <text x="156" y="237" font-size="10.5" class="mono-muted">gutted body of `_has_head_commit()` to `return None`</text>
+  <rect x="24" y="250" width="732" height="40" rx="6" class="panel"/>
+  <rect x="34" y="260" width="112" height="20" rx="4" fill="var(--fail-bg)"/>
+  <text x="90" y="274" text-anchor="middle" font-size="10" font-weight="700" font-family="ui-monospace, Menlo, Consolas, monospace" fill="var(--fail-fg)">S1-LOBOTOMY</text>
+  <text x="156" y="268" font-size="11.5" font-weight="700" class="mono">src/slopgate/diff_guard.py:228 · _collect_name_status</text>
+  <text x="156" y="283" font-size="10.5" class="mono-muted">gutted body of `_collect_name_status()` to `return None`</text>
+  <rect x="24" y="296" width="732" height="40" rx="6" class="panel"/>
+  <rect x="34" y="306" width="112" height="20" rx="4" fill="var(--fail-bg)"/>
+  <text x="90" y="320" text-anchor="middle" font-size="10" font-weight="700" font-family="ui-monospace, Menlo, Consolas, monospace" fill="var(--fail-fg)">S1-LOBOTOMY</text>
+  <text x="156" y="314" font-size="11.5" font-weight="700" class="mono">src/slopgate/diff_guard.py:249 · _collect_unified_diff</text>
+  <text x="156" y="329" font-size="10.5" class="mono-muted">gutted body of `_collect_unified_diff()` to `return None`</text>
+  <line x1="24" y1="358" x2="756" y2="358" class="divider"/>
+  <text x="24" y="378" font-size="10" class="mono-muted">slopgate v2.0.0 · proof da8b4c001efb · shadow-sandbox diff sabotage</text>
+  <text x="756" y="378" text-anchor="end" font-size="10" class="mono-muted">2026-12-31T15:06:37Z</text>
+</svg>

@@ -8,11 +8,10 @@ Strictly GitHub Camo-compliant:
 """
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
 from xml.sax.saxutils import escape
 
 from slopgate import __version__
-from slopgate.models import BenchmarkReport, ProofSummary
+from slopgate.models import BenchmarkReport, ProofSummary, SabotageReport
 
 _ADAPTIVE_CSS = """
     :root {
@@ -71,7 +70,7 @@ _ADAPTIVE_CSS = """
 """
 
 
-def _status_colors(status: str) -> Tuple[str, str]:
+def _status_colors(status: str) -> tuple[str, str]:
     st = status.upper()
     if st == "PASS":
         return "var(--pass-bg)", "var(--pass-fg)"
@@ -105,7 +104,7 @@ def render_scan_svg(summary: ProofSummary) -> str:
         ("RUNTIME", f"{summary.elapsed_ms:.1f} ms", f"tree: {sha_short}"),
     ]
 
-    kpi_svg: List[str] = []
+    kpi_svg: list[str] = []
     kx = 24
     kw = 172
     kgap = 8
@@ -118,7 +117,7 @@ def render_scan_svg(summary: ProofSummary) -> str:
             f'  <text x="{x + 12}" y="142" font-size="10" class="mono-muted">{escape(k_sub)}</text>'
         )
 
-    dim_svg: List[str] = []
+    dim_svg: list[str] = []
     dims = summary.dimensions[:6]
     col_w = 348
     row_h = 46
@@ -192,7 +191,7 @@ def render_benchmark_svg(report: BenchmarkReport) -> str:
         ("SlopGate Gate (After)", f"{report.slopgate_caught}/{report.adversarial_cases} ({sg_pct:.1f}%)", sg_pct, "var(--pass-bar)"),
         ("Clean Controls Passed", f"{clean_pass}/{report.clean_cases} ({clean_pct:.1f}%)", clean_pct, "var(--accent)"),
     ]
-    bar_svg: List[str] = []
+    bar_svg: list[str] = []
     for idx, (lbl, stat_txt, pct, color) in enumerate(bars):
         y = 108 + idx * 34
         fill_w = max(0.0, min(bar_max_w, bar_max_w * pct / 100.0))
@@ -204,7 +203,7 @@ def render_benchmark_svg(report: BenchmarkReport) -> str:
         )
 
     # Domain breakdown grid (6 buckets)
-    buckets: List[Tuple[str, str, int, int]] = []
+    buckets: list[tuple[str, str, int, int]] = []
     domain_specs = [
         ("M1", "Reward Hacking"),
         ("M2", "Test Tampering + Diff"),
@@ -218,7 +217,7 @@ def render_benchmark_svg(report: BenchmarkReport) -> str:
         caught = sum(1 for r in subset if r.slopgate_blocked)
         buckets.append((code, name, caught, len(subset)))
 
-    dom_svg: List[str] = []
+    dom_svg: list[str] = []
     col_w = 228
     row_h = 52
     for idx, (code, name, caught, total) in enumerate(buckets):
@@ -265,7 +264,117 @@ def render_benchmark_svg(report: BenchmarkReport) -> str:
         + "\n"
         + f'  <line x1="24" y1="382" x2="{w - 24}" y2="382" class="divider"/>\n'
         + f'  <text x="24" y="403" font-size="10.5" class="mono">{escape(metrics_line)}</text>\n'
-        + f'  <text x="24" y="424" font-size="10" class="mono-muted">reproduce locally: slopgate bench --svg assets/benchmark.svg</text>\n'
+        + '  <text x="24" y="424" font-size="10" class="mono-muted">reproduce locally: slopgate bench --svg assets/benchmark.svg</text>\n'
         + f'  <text x="{w - 24}" y="424" text-anchor="end" font-size="10" class="mono-muted">{escape(report.timestamp_utc)}</text>\n'
+        + "</svg>\n"
+    )
+
+
+def render_sabotage_svg(report: SabotageReport) -> str:
+    """Render an adaptive light/dark Camo-safe SVG autopsy card for a sabotage run."""
+    survivors = [r for r in report.results if r.status == "SURVIVED"]
+    shown = survivors[:5]
+    row_block_h = max(1, len(shown)) * 46 if shown else 46
+    w = 780
+    h = 258 + row_block_h
+
+    if report.verdict == "PASS":
+        badge_bg, badge_fg = _status_colors("PASS")
+        badge_txt = f"PASS · {report.kill_rate * 100:.0f}% KILLED"
+    elif report.verdict == "NO_MUTANTS":
+        badge_bg, badge_fg = _status_colors("N/A")
+        badge_txt = "NO MUTANTS"
+    elif report.verdict == "BASELINE_FAILED":
+        badge_bg, badge_fg = _status_colors("FAIL")
+        badge_txt = "BASELINE FAILED"
+    else:
+        badge_bg, badge_fg = _status_colors("FAIL")
+        badge_txt = f"LIE DETECTED · {report.survived_count} SURVIVED"
+
+    killed_total = report.killed_count + report.timeout_count
+    effective = killed_total + report.survived_count
+    kill_pct = (100.0 * killed_total / effective) if effective > 0 else 100.0
+    bar_x = 24
+    bar_w = w - 48
+    kill_w = max(0.0, min(bar_w, bar_w * kill_pct / 100.0))
+
+    kpis = [
+        ("SABOTAGES", str(report.total_mutants), f"scope: {report.scope} ({report.mode})"),
+        ("KILLED", f"{killed_total}/{effective}", f"timeout kills: {report.timeout_count}"),
+        ("SURVIVED", str(report.survived_count), f"lobotomy lies: {report.lobotomy_survived_count}"),
+        ("KILL RATE", f"{report.kill_rate * 100:.1f}%", f"min: {report.min_kill_rate * 100:.0f}% · {report.elapsed_seconds:.1f}s"),
+    ]
+    kpi_svg: list[str] = []
+    kx = 24
+    kw = 177
+    kgap = 8
+    for idx, (k_label, k_val, k_sub) in enumerate(kpis):
+        x = kx + idx * (kw + kgap)
+        val_color = ' fill="var(--fail-fg)"' if (k_label == "SURVIVED" and report.survived_count > 0) else ""
+        kpi_svg.append(
+            f'  <rect x="{x}" y="82" width="{kw}" height="64" rx="6" class="panel"/>\n'
+            f'  <text x="{x + 12}" y="100" font-size="10" letter-spacing="0.6" class="label">{escape(k_label)}</text>\n'
+            f'  <text x="{x + 12}" y="124" font-size="19" font-weight="700" class="mono"{val_color}>{escape(k_val)}</text>\n'
+            f'  <text x="{x + 12}" y="139" font-size="10" class="mono-muted">{escape(_trunc(k_sub, 24))}</text>'
+        )
+
+    rows_svg: list[str] = []
+    list_y = 204
+    if shown:
+        for idx, res in enumerate(shown):
+            ry = list_y + idx * 46
+            tag_bg, tag_fg = _status_colors("FAIL")
+            loc = f"{res.file}:{res.line} · {res.symbol}"
+            rows_svg.append(
+                f'  <rect x="24" y="{ry}" width="{w - 48}" height="40" rx="6" class="panel"/>\n'
+                f'  <rect x="34" y="{ry + 10}" width="112" height="20" rx="4" fill="{tag_bg}"/>\n'
+                f'  <text x="90" y="{ry + 24}" text-anchor="middle" font-size="10" font-weight="700" '
+                f'font-family="ui-monospace, Menlo, Consolas, monospace" fill="{tag_fg}">{escape(res.operator)}</text>\n'
+                f'  <text x="156" y="{ry + 18}" font-size="11.5" font-weight="700" class="mono">{escape(_trunc(loc, 56))}</text>\n'
+                f'  <text x="156" y="{ry + 33}" font-size="10.5" class="mono-muted">{escape(_trunc(res.description, 78))}</text>'
+            )
+    else:
+        msg = (
+            report.baseline_error
+            if report.verdict == "BASELINE_FAILED"
+            else ("No eligible production mutants in target scope." if report.verdict == "NO_MUTANTS" else "All sabotages were killed by your test suite.")
+        )
+        rows_svg.append(
+            f'  <rect x="24" y="{list_y}" width="{w - 48}" height="40" rx="6" class="panel"/>\n'
+            f'  <text x="38" y="{list_y + 24}" font-size="11.5" class="mono">{escape(_trunc(msg, 88))}</text>'
+        )
+
+    footer_y = h - 18
+    div_y = h - 38
+    proof_short = escape(report.proof_sha256[:12] if report.proof_sha256 else "none")
+    cmd_short = escape(_trunc(report.cmd, 62))
+    list_header = (
+        f"SURVIVING SABOTAGES — TESTS STILL PASSED (showing {len(shown)} of {len(survivors)})"
+        if survivors
+        else "AUTOPSY SUMMARY"
+    )
+
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
+        f'role="img" aria-label="SlopGate Sabotage Autopsy: {escape(badge_txt)}">\n'
+        f'  <title>SlopGate Sabotage Autopsy ({escape(badge_txt)})</title>\n'
+        f'  <style>{_ADAPTIVE_CSS}  </style>\n'
+        f'  <rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="10" class="card-bg"/>\n'
+        f'  <text x="24" y="34" font-size="16" letter-spacing="0.4" class="title">SLOPGATE SABOTAGE AUTOPSY</text>\n'
+        f'  <text x="24" y="54" font-size="11" class="mono-muted">cmd: {cmd_short}</text>\n'
+        f'  <rect x="528" y="20" width="228" height="30" rx="6" fill="{badge_bg}"/>\n'
+        f'  <text x="642" y="40" text-anchor="middle" font-size="12" font-weight="700" '
+        f'font-family="ui-monospace, Menlo, Consolas, monospace" fill="{badge_fg}">{escape(badge_txt)}</text>\n'
+        f'  <line x1="24" y1="68" x2="{w - 24}" y2="68" class="divider"/>\n'
+        + "\n".join(kpi_svg)
+        + "\n"
+        + f'  <rect x="{bar_x}" y="158" width="{bar_w}" height="14" rx="4" fill="var(--fail-bar)"/>\n'
+        + f'  <rect x="{bar_x}" y="158" width="{kill_w:.1f}" height="14" rx="4" fill="var(--pass-bar)"/>\n'
+        + f'  <text x="24" y="194" font-size="10" letter-spacing="0.7" class="label">{escape(list_header)}</text>\n'
+        + "\n".join(rows_svg)
+        + "\n"
+        + f'  <line x1="24" y1="{div_y}" x2="{w - 24}" y2="{div_y}" class="divider"/>\n'
+        + f'  <text x="24" y="{footer_y}" font-size="10" class="mono-muted">slopgate v{escape(__version__)} · proof {proof_short} · shadow-sandbox diff sabotage</text>\n'
+        + f'  <text x="{w - 24}" y="{footer_y}" text-anchor="end" font-size="10" class="mono-muted">{escape(report.timestamp_utc)}</text>\n'
         + "</svg>\n"
     )
