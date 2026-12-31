@@ -37,5 +37,29 @@ jobs:
         run: slopgate bench
 
       - name: Smoke-test live sabotage engine in shadow sandbox
+        shell: python
         run: |
-          python -c "import pathlib, sys, tempfile; from slopgate.sabotage import run_sabotage; exec('with tempfile.TemporaryDirectory() as td:\n d=pathlib.Path(td)\n (d/\"m.py\").write_text(\"def add1(x): return x + 1\\n\")\n (d/\"test_m.py\").write_text(\"import unittest\\nfrom m import add1\\nclass T(unittest.TestCase):\\n def test_a(self): self.assertEqual(add1(2), 3)\\n\")\n r=run_sabotage([d/\"m.py\"], [sys.executable, \"-m\", \"unittest\", \"discover\", \"-s\", \".\", \"-p\", \"test_*.py\"], cwd=d, fail_on_survivor=True)\n print(\"CI SABOTAGE:\", r.verdict, r.kill_rate)\n assert r.verdict == \"PASS\"')"
+          import pathlib
+          import sys
+          import tempfile
+          from slopgate.sabotage import run_sabotage
+
+          with tempfile.TemporaryDirectory() as td:
+              d = pathlib.Path(td)
+              (d / "m.py").write_text("def add1(x):\n    return x + 1\n", encoding="utf-8")
+              (d / "test_m.py").write_text(
+                  "import unittest\n"
+                  "from m import add1\n"
+                  "class T(unittest.TestCase):\n"
+                  "    def test_a(self):\n"
+                  "        self.assertEqual(add1(2), 3)\n",
+                  encoding="utf-8",
+              )
+              r = run_sabotage(
+                  [d / "m.py"],
+                  [sys.executable, "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py"],
+                  cwd=d,
+                  fail_on_survivor=True,
+              )
+              print("CI SABOTAGE:", r.verdict, r.kill_rate)
+              assert r.verdict == "PASS"
