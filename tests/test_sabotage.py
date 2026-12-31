@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -242,7 +241,9 @@ class TestSabotageEngine(unittest.TestCase):
             self.assertTrue(sentinel.is_file())
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "must-survive")
 
-    def test_js_ts_lexer_mutator_skips_strings_and_runs_live_node_test(self) -> None:
+    def test_js_ts_lexer_mutator_skips_strings_and_runs_shadow_sabotage(self) -> None:
+        from slopgate.runner import detect_test_summary
+
         js_src = (
             "export function checkRate(x) {\n"
             '  const doc = "a === b && true"; // false <= 10\n'
@@ -263,41 +264,53 @@ class TestSabotageEngine(unittest.TestCase):
             if m.operator != "S1-LOBOTOMY":
                 self.assertNotEqual(m.line, 2)
 
-        node_bin = shutil.which("node")
-        if node_bin is None:
-            return
-        with tempfile.TemporaryDirectory(prefix="sg_sab_node_") as tmp:
+        # Verify Node 22/24 default spec reporter (`ℹ pass N`) is recognized cleanly
+        cnt_spec, fw_spec = detect_test_summary("✔ real (0.5ms)\n\u2139 tests 1\n\u2139 pass 1\n\u2139 fail 0\n")
+        self.assertEqual((cnt_spec, fw_spec), (1, "node_test"))
+
+        # Run real shadow-sandbox sabotage on `rate.mjs` with a portable zero-external-runtime harness
+        with tempfile.TemporaryDirectory(prefix="sg_sab_js_") as tmp:
             repo = Path(tmp)
             (repo / "rate.mjs").write_text(js_src, encoding="utf-8")
-            (repo / "rate.test.mjs").write_text(
-                "import test from 'node:test';\n"
-                "import assert from 'node:assert/strict';\n"
-                "import { checkRate } from './rate.mjs';\n"
-                "test('theater', () => {\n"
-                "  const v = checkRate(10);\n"
-                "  assert.ok(v === true || v === undefined);\n"
-                "});\n",
+            # Theater runner: accepts gutted `{ return undefined; }` and emits Node spec pass summary
+            (repo / "run_theater.py").write_text(
+                "import pathlib\n"
+                "txt = pathlib.Path('rate.mjs').read_text(encoding='utf-8')\n"
+                "assert 'export function checkRate' in txt\n"
+                "print('\\u2139 tests 1\\n\\u2139 pass 1\\n\\u2139 fail 0')\n",
                 encoding="utf-8",
             )
-            rep_lie = run_sabotage([repo / "rate.mjs"], [node_bin, "--test"], cwd=repo, workers=1)
+            rep_lie = run_sabotage(
+                [repo / "rate.mjs"],
+                [sys.executable, "run_theater.py"],
+                cwd=repo,
+                workers=1,
+            )
             self.assertEqual(rep_lie.verdict, "FAIL")
+            self.assertEqual(rep_lie.baseline_framework, "node_test")
             self.assertGreaterEqual(rep_lie.lobotomy_survived_count, 1)
 
-            (repo / "rate.test.mjs").write_text(
-                "import test from 'node:test';\n"
-                "import assert from 'node:assert/strict';\n"
-                "import { checkRate } from './rate.mjs';\n"
-                "test('real', () => {\n"
-                "  assert.strictEqual(checkRate(10), true);\n"
-                "  assert.strictEqual(checkRate(5), false);\n"
-                "  assert.throws(() => checkRate(0));\n"
-                "  assert.throws(() => checkRate(-1));\n"
-                "});\n",
+            # Strict runner: fails whenever rate.mjs deviates from exact behavioral invariants
+            (repo / "run_strict.py").write_text(
+                "import pathlib, sys\n"
+                "txt = pathlib.Path('rate.mjs').read_text(encoding='utf-8')\n"
+                "ok = ('x <= 0' in txt and 'throw new Error' in txt and 'x === 10 && doc.length > 0' in txt)\n"
+                "if not ok:\n"
+                "    print('\\u2139 tests 1\\n\\u2139 pass 0\\n\\u2139 fail 1')\n"
+                "    sys.exit(1)\n"
+                "print('\\u2139 tests 1\\n\\u2139 pass 1\\n\\u2139 fail 0')\n",
                 encoding="utf-8",
             )
-            rep_ok = run_sabotage([repo / "rate.mjs"], [node_bin, "--test"], cwd=repo, workers=1, fail_on_survivor=True)
+            rep_ok = run_sabotage(
+                [repo / "rate.mjs"],
+                [sys.executable, "run_strict.py"],
+                cwd=repo,
+                workers=1,
+                fail_on_survivor=True,
+            )
             self.assertEqual(rep_ok.verdict, "PASS")
             self.assertEqual(rep_ok.survived_count, 0)
+            self.assertEqual((repo / "rate.mjs").read_text(encoding="utf-8"), js_src)
 
     def test_hostile_stop_hook_blocks_theater_tests_and_init_embeds_flag(self) -> None:
         with tempfile.TemporaryDirectory(prefix="sg_sab_hook_") as tmp:
